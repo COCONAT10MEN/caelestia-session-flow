@@ -397,7 +397,7 @@ Item {
                     Rectangle { anchors.fill: parent; radius: width / 2; color: ui.cPrimary; visible: face.status !== Image.Ready
                         Text { anchors.centerIn: parent; text: ui.userName.charAt(0).toUpperCase(); font.family: ui.cardSans; font.pixelSize: 90; font.weight: Font.Bold; color: ui.cOnPrimary }
                     }
-                    Image { id: face; anchors.fill: parent; source: ui.avatar; fillMode: Image.PreserveAspectCrop; visible: false; layer.enabled: true; asynchronous: true }
+                    Image { id: face; anchors.fill: parent; source: ui.avatar; sourceSize: Qt.size(416, 416); fillMode: Image.PreserveAspectCrop; visible: false; layer.enabled: true; asynchronous: true }
                     Rectangle { id: faceMask; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true }
                     MultiEffect { anchors.fill: parent; source: face; maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0; visible: face.status === Image.Ready }
                 }
@@ -758,6 +758,11 @@ Item {
 
     function toCard(): void {
         if (ui.phase !== "idle") return;
+        if (!ui.testMode && ui.diagOpenedAt === 0) {
+            ui.diagOpenedAt = Date.now();
+            diag.lastTick = ui.diagOpenedAt;
+            diag.running = true;
+        }
         ui.phase = "card";
         clock.measure();
         toCardAnim.restart();
@@ -872,6 +877,51 @@ Item {
         }
     }
 
+    // Diagnostics (temporary): for 6 s after the card first opens, log when the UI thread
+    // is late, when the wallpaper video delivers a frame late, and when keys come in, to
+    // tell apart what causes the one late frame seen ~1 s after the card opens at boot.
+    property double diagOpenedAt: 0
+    readonly property bool diagOn: diagOpenedAt > 0 && diag.running
+    function diagLog(what: string): void {
+        console.warn(`[session-flow] diag: ${what} at card+${Date.now() - ui.diagOpenedAt} ms`);
+    }
+    Timer {
+        id: diag
+        property double lastTick: 0
+        interval: 4
+        repeat: true
+        onTriggered: {
+            const now = Date.now();
+            if (now - lastTick > 25) ui.diagLog(`ui thread late ${now - lastTick} ms`);
+            lastTick = now;
+            if (now - ui.diagOpenedAt > 6000) { running = false; ui.diagLog("done"); }
+        }
+    }
+    property double diagLastVideoFrame: 0
+    Connections {
+        target: ui.diagOn ? ui.findVideoSink(video) : null
+        ignoreUnknownSignals: true
+        function onVideoFrameChanged() {
+            const now = Date.now();
+            if (ui.diagLastVideoFrame > 0 && now - ui.diagLastVideoFrame > 50) ui.diagLog(`video frame late ${now - ui.diagLastVideoFrame} ms`);
+            ui.diagLastVideoFrame = now;
+        }
+    }
+    function findVideoSink(item) {
+        if (!item) return null;
+        if (item.videoSink !== undefined && item.videoSink) return item.videoSink;
+        for (let i = 0; i < item.children.length; ++i) {
+            const s = ui.findVideoSink(item.children[i]);
+            if (s) return s;
+        }
+        return null;
+    }
+    Connections {
+        target: passwordInput
+        enabled: ui.diagOn
+        function onTextChanged() { ui.diagLog(`key (${passwordInput.length} chars)`); }
+    }
+
     // Frame watch (first minute only): logs any frame slower than 50 ms with what the
     // lock screen was doing, so a hitch on a real boot can be traced instead of guessed.
     property double lastSwap: 0
@@ -883,7 +933,7 @@ Item {
         function onFrameSwapped() {
             const now = Date.now();
             if (ui.lastSwap > 0 && now - ui.lastSwap > 50)
-                console.warn(`[session-flow] slow frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, phase=${ui.phase} reveal=${Math.round(ui.revealR)} logo=${ui.logoGone.toFixed(2)} morph=${ui.morph.toFixed(2)}`);
+                console.warn(`[session-flow] slow frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, phase=${ui.phase} reveal=${Math.round(ui.revealR)} logo=${ui.logoGone.toFixed(2)} morph=${ui.morph.toFixed(2)}` + (ui.diagOpenedAt > 0 ? ` card+${now - ui.diagOpenedAt} ms` : ""));
             ui.lastSwap = now;
         }
     }
