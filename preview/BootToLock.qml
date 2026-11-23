@@ -6,6 +6,7 @@
 // Everything is drawn in a 1920x1080 design space and scaled to the window.
 import QtQuick
 import QtQuick.Effects
+import "../shared"
 
 Item {
     id: root

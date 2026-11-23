@@ -8,6 +8,8 @@ Row {
 
     property string text
     property bool shown: false
+    // Start fully written (no write-in animation), e.g. to pick up from the boot splash.
+    property bool startShown: false
     property int stagger: 45
     property int inDuration: 650
     property int outDuration: 320
@@ -26,7 +28,7 @@ Row {
             id: letter
 
             required property int index
-            property real p: 0
+            property real p: root.startShown ? 1 : 0
 
             width: glyph.implicitWidth
             height: glyph.implicitHeight

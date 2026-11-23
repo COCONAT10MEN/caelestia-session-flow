@@ -1,0 +1,771 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 COCONAT10MEN (https://github.com/COCONAT10MEN)
+//
+// Caelestia Session Flow lock screen. Runs inside KDE's screen locker in place of
+// Caelestia's LockScreenUi. Authentication is Caelestia's own AuthHandler talking to
+// kscreenlocker's authenticator; this file only draws the screen around it.
+//
+// Phases: "boot" (picks up the boot splash: logo + title), "idle" (big stacked clock
+// over the wallpaper) and "card" (password card with the compact clock).
+import QtQuick
+import QtQuick.Effects
+import QtMultimedia
+import org.kde.plasma.plasma5support as P5
+import org.kde.plasma.private.sessions
+import "../components"
+
+Item {
+    id: ui
+
+    // ---- What Caelestia's LockScreen.qml expects from its UI ----
+    readonly property Item activePasswordPill: passwordInput
+    function ensureAuthenticating() { auth.ensureAuthenticating(); }
+    function handleMessage(msg) { auth.handleMessage(msg); }
+
+    // ---- Look (filled from Caelestia's own files below) ----
+    property color cPrimary: "#ffb4a9"
+    property color cOnPrimary: "#561e17"
+    property color cSecondary: "#e7bdb6"
+    property color cTertiary: "#dec38c"
+    property color cSurface: "#1a1110"
+    property color cOnSurface: "#f1dedc"
+    property color cOnSurfaceVariant: "#d8c2be"
+    property color cSurfaceContainer: "#271d1c"
+    property string clockFont: "Rubik"
+    property string caeSans: ""
+    readonly property string cardSans: "Noto Sans"
+    readonly property string icons: "Material Symbols Rounded"
+    property bool use12h: Qt.locale().timeFormat(Locale.ShortFormat).toLowerCase().indexOf("a") !== -1
+
+    property string userName: typeof kscreenlocker_userName !== "undefined" ? kscreenlocker_userName : ""
+    property string avatar: (typeof kscreenlocker_userImage !== "undefined" && kscreenlocker_userImage && kscreenlocker_userImage.toString().length > 0)
+        ? kscreenlocker_userImage.toString()
+        : (userName ? "file:///home/" + userName + "/.face.icon" : "")
+    property string sessionName: "Plasma (Wayland)"
+    property string wallpaperPath: ""
+    readonly property bool wallpaperIsVideo: /\.(mp4|m4v|webm|mkv|mov|avi)$/i.test(wallpaperPath)
+
+    // Set by a test host; never set on the real lock screen.
+    property bool testMode: false
+    signal testUnlocked()
+
+    // ---- State ----
+    property string phase: "starting"       // starting -> boot|idle -> card
+    property bool bootMode: false
+    property bool dataReady: false
+    readonly property bool wallReady: wallpaperIsVideo ? video.playbackState === MediaPlayer.PlayingState && video.position > 0
+                                                       : (wallImage.status === Image.Ready || wallpaperPath === "")
+    readonly property bool ready: dataReady && wallReady && fontsReady
+    readonly property bool fontsReady: true
+
+    property real revealR: 0
+    property real wallZoom: 1.0
+    property real bgBlur: 0
+    property real logoGone: 0
+    property real logoSpin: 0
+    property real pillP: 0
+    property real morph: 0
+    property real cardP: 0
+    property real exitP: 0
+    property string message: ""
+
+    property date now: new Date()
+    readonly property string hourStr: {
+        let h = now.getHours();
+        if (use12h) { h = h % 12; if (h === 0) h = 12; }
+        return (h < 10 ? "0" : "") + h;
+    }
+    readonly property string minuteStr: (now.getMinutes() < 10 ? "0" : "") + now.getMinutes()
+    readonly property string amPmStr: use12h ? (now.getHours() >= 12 ? "PM" : "AM") : ""
+    readonly property string dateStr: Qt.formatDate(now, "ddd, MMM d").toUpperCase()
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: ui.now = new Date()
+    }
+
+    // ---- Read Caelestia's colours, fonts, clock format and wallpaper ----
+    P5.DataSource {
+        id: loader
+        engine: "executable"
+        property int pending: 4
+        function done() { if (--pending <= 0) ui.dataReady = true; }
+        connectedSources: [
+            "cat ~/.local/state/caelestia/scheme.json 2>/dev/null",
+            "cat ~/.config/caelestia/shell.json 2>/dev/null",
+            "readlink -f ~/.local/state/caelestia/wallpaper/current 2>/dev/null",
+            // Boot or a normal lock? The first lock of a session (within a few seconds of
+            // its runtime dir appearing) picks up the boot splash.
+            "sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; m=\"$d/booted\"; if [ -e \"$m\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$m\") )) -gt 20 ]; then echo lock; else mkdir -p \"$d\"; [ -e \"$m\" ] || touch \"$m\"; echo boot; fi'"
+        ]
+        onNewData: (source, data) => {
+            const out = (data["stdout"] || "").trim();
+            disconnectSource(source);
+            try {
+                if (source.indexOf("scheme.json") >= 0 && out) {
+                    const d = JSON.parse(out);
+                    const c = d.colours || d;
+                    const col = k => c[k] ? "#" + c[k] : undefined;
+                    if (col("primary")) ui.cPrimary = col("primary");
+                    if (col("onPrimary")) ui.cOnPrimary = col("onPrimary");
+                    if (col("secondary")) ui.cSecondary = col("secondary");
+                    if (col("tertiary")) ui.cTertiary = col("tertiary");
+                    if (col("surface")) ui.cSurface = col("surface");
+                    if (col("onSurface")) ui.cOnSurface = col("onSurface");
+                    if (col("onSurfaceVariant")) ui.cOnSurfaceVariant = col("onSurfaceVariant");
+                    if (col("surfaceContainer")) ui.cSurfaceContainer = col("surfaceContainer");
+                } else if (source.indexOf("shell.json") >= 0 && out) {
+                    const cfg = JSON.parse(out);
+                    const f = (cfg.appearance || {}).font || {};
+                    if (f.clock) ui.clockFont = f.clock;
+                    if (f.body && typeof f.body.family === "string") ui.caeSans = f.body.family;
+                    const svc = cfg.services || {};
+                    // Same rule as Caelestia's ServiceConfig::twelveHourClock().
+                    if (svc.clockFormat === "TwelveHour") ui.use12h = true;
+                    else if (svc.clockFormat === "TwentyFourHour") ui.use12h = false;
+                    else if (typeof svc.useTwelveHourClock === "boolean") ui.use12h = svc.useTwelveHourClock;
+                } else if (source.indexOf("readlink") >= 0) {
+                    ui.wallpaperPath = out;
+                } else if (source.indexOf("booted") >= 0) {
+                    ui.bootMode = out === "boot";
+                }
+            } catch (e) {}
+            done();
+        }
+    }
+
+    // ---- Wallpaper (the user's own, video or image) ----
+    // Kept "visible" (a video only draws into a layer while visible); the black
+    // backdrop below covers it and the effects draw the result on top.
+    Item {
+        id: wallLayer
+        anchors.fill: parent
+        layer.enabled: true
+
+        Image {
+            id: wallImage
+            anchors.fill: parent
+            visible: !ui.wallpaperIsVideo
+            source: !ui.wallpaperIsVideo && ui.wallpaperPath ? "file://" + ui.wallpaperPath : ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            scale: ui.wallZoom
+        }
+
+        Video {
+            id: video
+            anchors.fill: parent
+            visible: ui.wallpaperIsVideo
+            source: ui.wallpaperIsVideo ? "file://" + ui.wallpaperPath : ""
+            fillMode: VideoOutput.PreserveAspectCrop
+            loops: MediaPlayer.Infinite
+            muted: true
+            autoPlay: true
+            scale: ui.wallZoom
+        }
+
+        Rectangle { anchors.fill: parent; color: "black"; opacity: 0.30 }
+    }
+
+    Rectangle { anchors.fill: parent; color: "black" }
+
+    Item {
+        id: revealMask
+        anchors.fill: parent
+        visible: false
+        layer.enabled: true
+        Rectangle {
+            x: stage.mapToItem(ui, 960, 470).x - ui.revealR * stage.k
+            y: stage.mapToItem(ui, 960, 470).y - ui.revealR * stage.k
+            width: ui.revealR * 2 * stage.k
+            height: width
+            radius: width / 2
+            color: "white"
+        }
+    }
+
+    MultiEffect {
+        id: softWall
+        anchors.fill: parent
+        source: wallLayer
+        blurEnabled: true
+        blur: ui.bgBlur
+        blurMax: 64
+        blurMultiplier: 1
+        autoPaddingEnabled: false
+        visible: false
+        layer.enabled: true
+    }
+
+    MultiEffect {
+        anchors.fill: parent
+        source: softWall
+        maskEnabled: ui.revealR < 1400
+        maskSource: revealMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1.0
+        autoPaddingEnabled: false
+        visible: ui.revealR > 0
+    }
+
+    // ---- Everything else lives in a 1920x1080 design space, scaled to the screen ----
+    Item {
+        id: stage
+
+        readonly property real k: Math.min(ui.width / 1920, ui.height / 1080)
+        width: 1920
+        height: 1080
+        x: (ui.width - 1920 * k) / 2
+        y: (ui.height - 1080 * k) / 2
+        scale: k
+        transformOrigin: Item.TopLeft
+
+        // Boot splash, as Plymouth leaves it.
+        FlowText {
+            id: title
+            visible: ui.bootMode
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 608
+            text: "Caelestia KDE"
+            colour: ui.cOnSurface
+            startShown: true
+            shown: true
+            stagger: 40
+            outDuration: 220
+            rise: 22
+            font.family: "Google Sans Flex"
+            font.pixelSize: 58
+            font.weight: Font.DemiBold
+            font.variableAxes: ({ "wdth": 110 })
+        }
+
+        CaelestiaLogo {
+            id: logo
+            visible: ui.bootMode && ui.logoGone < 1
+            atRest: true
+            x: 960 - width / 2
+            y: 470 - height / 2
+            scale: 2.3 * (1 - ui.logoGone)
+            rotation: ui.logoSpin
+            opacity: 1 - ui.logoGone * ui.logoGone
+            topColour: ui.cPrimary
+            bottomColour: ui.cOnSurface
+            badgeIconColour: ui.cOnPrimary
+            badgeStrokeColour: ui.cSurface
+        }
+
+        // Layout references (never drawn).
+        ClockStacked {
+            id: idleRef
+            anchors.centerIn: parent
+            s: 2.0
+            opacity: 0
+            clockFont: ui.clockFont
+            sansFont: ui.caeSans
+            hourText: ui.hourStr
+            minuteText: ui.minuteStr
+            amPmText: ui.amPmStr
+            dateText: ui.dateStr
+        }
+
+        Text {
+            id: prompt
+            property real p: 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 1080 - 30 - height + (1 - p) * 16
+            opacity: p * (1 - ui.exitP)
+            text: "Press any key to login"
+            font.family: ui.cardSans
+            font.pixelSize: 20
+            font.italic: true
+            color: ui.cOnSurfaceVariant
+        }
+
+        // ---- Password card ----
+        Item {
+            id: card
+            x: 685; y: 115; width: 550; height: 850
+            opacity: Math.min(1, ui.cardP * 2) * (1 - ui.exitP)
+            scale: (0.86 + 0.14 * ui.cardP) * (1 - 0.06 * ui.exitP)
+            visible: ui.cardP > 0
+            transform: Translate { id: shake; x: 0 }
+
+            MouseArea { anchors.fill: parent; onPressed: passwordInput.forceActiveFocus() }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -2
+                radius: 77
+                color: "black"
+                opacity: 0.25
+                layer.enabled: true
+                layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 32 }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: 75
+                color: Qt.rgba(ui.cSurface.r, ui.cSurface.g, ui.cSurface.b, 0.80)
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    radius: 59
+                    color: Qt.rgba(ui.cSurfaceContainer.r, ui.cSurfaceContainer.g, ui.cSurfaceContainer.b, 0.50)
+                }
+            }
+
+            ClockCompact {
+                id: cardRef
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 78
+                s: 1.4
+                stackedPill: true
+                opacity: 0
+                clockFont: ui.clockFont
+                sansFont: ui.caeSans
+                hourText: ui.hourStr
+                minuteText: ui.minuteStr
+                amPmText: ui.amPmStr
+            }
+
+            CardBit {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 318
+                go: ui.morph > 0.55
+                order: 1
+                popScale: 0.4
+                Item {
+                    width: 208; height: 208
+                    Rectangle { anchors.fill: parent; radius: width / 2; color: ui.cPrimary; visible: face.status !== Image.Ready
+                        Text { anchors.centerIn: parent; text: ui.userName.charAt(0).toUpperCase(); font.family: ui.cardSans; font.pixelSize: 90; font.weight: Font.Bold; color: ui.cOnPrimary }
+                    }
+                    Image { id: face; anchors.fill: parent; source: ui.avatar; fillMode: Image.PreserveAspectCrop; visible: false; layer.enabled: true; asynchronous: true }
+                    Rectangle { id: faceMask; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true }
+                    MultiEffect { anchors.fill: parent; source: face; maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0; visible: face.status === Image.Ready }
+                }
+            }
+
+            CardBit {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 544
+                go: ui.morph > 0.55
+                order: 2
+                Row {
+                    spacing: 12
+                    Text { text: ui.userName; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cPrimary }
+                    Text { text: "|"; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cSecondary }
+                    Text { text: ui.sessionName; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cPrimary }
+                }
+            }
+
+            CardBit {
+                id: passwordBit
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 616
+                go: ui.morph > 0.55
+                order: 3
+                Rectangle {
+                    width: 300; height: 48; radius: 24
+                    color: Qt.rgba(ui.cSurfaceContainer.r, ui.cSurfaceContainer.g, ui.cSurfaceContainer.b, 0.85)
+                    border.width: passwordInput.activeFocus ? 1 : 0
+                    border.color: Qt.alpha(ui.cPrimary, 0.35)
+
+                    Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: auth.isAuthenticating ? "progress_activity" : "lock"; font.family: ui.icons; font.pixelSize: 20; color: ui.cOnSurfaceVariant
+                        RotationAnimation on rotation { running: auth.isAuthenticating; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+                    }
+
+                    TextInput {
+                        id: passwordInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 44
+                        anchors.rightMargin: 48
+                        verticalAlignment: TextInput.AlignVCenter
+                        echoMode: TextInput.Password
+                        color: "transparent"
+                        selectionColor: "transparent"
+                        cursorVisible: false
+                        cursorDelegate: Item {}
+                        enabled: !auth.isAuthenticating && !auth.graceLocked
+                        focus: true
+                        Keys.onReturnPressed: ui.submit()
+                        Keys.onEnterPressed: ui.submit()
+                        Keys.onEscapePressed: ui.toIdle()
+                        onTextChanged: { if (text.length > 0) ui.message = ""; idleTimer.restart(); }
+                        function clearPassword() { text = ""; }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        visible: passwordInput.length === 0
+                        text: ui.message !== "" ? ui.message : (auth.lockoutActive ? auth.lockoutText : "Enter your password")
+                        font.family: ui.cardSans; font.pixelSize: 18
+                        color: ui.message !== "" ? "#ffb4ab" : ui.cOnSurfaceVariant
+                        elide: Text.ElideRight
+                        width: Math.min(implicitWidth, 200)
+                    }
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Repeater {
+                            model: Math.min(passwordInput.length, 14)
+                            Rectangle {
+                                width: 10; height: 10; radius: 5; color: ui.cOnSurface
+                                scale: 0
+                                NumberAnimation on scale { from: 0; to: 1; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.42, 1.67, 0.21, 0.9, 1, 1] }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        x: parent.width - width - 6; anchors.verticalCenter: parent.verticalCenter
+                        width: 36; height: 36; radius: 18
+                        color: passwordInput.length > 0 ? ui.cPrimary : Qt.rgba(1, 1, 1, 0.08)
+                        Behavior on color { ColorAnimation { duration: 200 } }
+                        Text { anchors.centerIn: parent; text: "arrow_forward"; font.family: ui.icons; font.pixelSize: 20; color: passwordInput.length > 0 ? ui.cOnPrimary : ui.cOnSurface }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ui.submit() }
+                    }
+                }
+            }
+
+            CardBit {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 702
+                go: ui.morph > 0.55
+                order: 4
+                Row {
+                    spacing: 20
+                    Repeater {
+                        model: [["power_settings_new", "shutdown"], ["restart_alt", "reboot"]]
+                        Rectangle {
+                            id: pwr
+                            required property var modelData
+                            width: 70; height: 70; radius: 35
+                            color: pwrMouse.containsMouse ? Qt.alpha(ui.cPrimary, 0.25) : Qt.rgba(ui.cSurface.r, ui.cSurface.g, ui.cSurface.b, 0.85)
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                            Text { anchors.centerIn: parent; text: pwr.modelData[0]; font.family: ui.icons; font.pixelSize: 30; color: ui.cOnSurface }
+                            MouseArea {
+                                id: pwrMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ui.power(pwr.modelData[1])
+                            }
+                        }
+                    }
+                }
+            }
+
+            CardBit {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 798
+                go: ui.morph > 0.55
+                order: 5
+                Row {
+                    spacing: 4
+                    Text { text: "touch_app"; font.family: ui.icons; font.pixelSize: 15; color: ui.cOnSurfaceVariant }
+                    Text { text: "Click to switch User and Session"; font.family: ui.cardSans; font.pixelSize: 13; color: ui.cOnSurfaceVariant }
+                }
+            }
+        }
+
+        // ---- The one clock: stacked on the lock screen, compact in the card ----
+        Item {
+            id: clock
+            anchors.fill: parent
+            opacity: 1 - ui.exitP
+
+            property rect aH; property rect aM; property rect aAm; property rect aPill
+            property rect bH; property rect bM; property rect bAm; property rect bColon; property rect bPill
+
+            function rectIn(it) { const q = it.mapToItem(stage, 0, 0); return Qt.rect(q.x, q.y, it.width, it.height); }
+            function rectInCard(it) { const q = it.mapToItem(card, 0, 0); return Qt.rect(card.x + q.x, card.y + q.y, it.width, it.height); }
+            function cx(r) { return r.x + r.width / 2; }
+            function cy(r) { return r.y + r.height / 2; }
+            function measure(): void {
+                aH = rectIn(idleRef.hoursItem); aM = rectIn(idleRef.minutesItem);
+                aAm = rectIn(idleRef.ampmItem); aPill = rectIn(idleRef.pillItem);
+                bH = rectInCard(cardRef.hoursItem); bM = rectInCard(cardRef.minutesItem);
+                bAm = rectInCard(cardRef.ampmItem); bColon = rectInCard(cardRef.colonItem);
+                bPill = rectInCard(cardRef.pillItem);
+            }
+
+            readonly property real bigPx: idleRef.hoursItem.font.pixelSize
+            readonly property real cardDigitPx: cardRef.hoursItem.font.pixelSize
+            readonly property real bigAmPx: idleRef.ampmItem.font.pixelSize
+            readonly property real cardAmPx: cardRef.ampmItem.font.pixelSize
+
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true; shadowColor: "black"; shadowOpacity: 0.7; shadowBlur: 0.4
+                autoPaddingEnabled: true
+            }
+
+            ClockPart {
+                id: hours
+                text: ui.hourStr
+                colour: ui.cPrimary
+                fontFamily: ui.clockFont
+                size: clock.bigPx
+                weight: Math.round(ui.lerp(Font.Black, Font.Bold, ui.morph))
+                cx: ui.lerp(clock.cx(clock.aH), clock.cx(clock.bH), ui.morph)
+                cy: ui.lerp(clock.cy(clock.aH), clock.cy(clock.bH), ui.morph)
+                s: ui.lerp(1, clock.cardDigitPx / clock.bigPx, ui.morph)
+            }
+            ClockPart {
+                id: minutes
+                text: ui.minuteStr
+                colour: ui.cSecondary
+                fontFamily: ui.clockFont
+                size: clock.bigPx
+                weight: Math.round(ui.lerp(Font.Black, Font.Bold, ui.morph))
+                cx: ui.lerp(clock.cx(clock.aM), clock.cx(clock.bM), ui.morph)
+                cy: ui.lerp(clock.cy(clock.aM), clock.cy(clock.bM), ui.morph)
+                s: ui.lerp(1, clock.cardDigitPx / clock.bigPx, ui.morph)
+            }
+            ClockPart {
+                id: ampm
+                visible: ui.use12h
+                text: ui.amPmStr
+                colour: ui.cSecondary
+                fontFamily: ui.caeSans
+                size: clock.bigAmPx
+                stagger: 30
+                opacity: 0.8 * (1 - ui.morph)
+                weight: Font.Bold
+                cx: ui.lerp(clock.cx(clock.aAm), clock.cx(clock.bAm), ui.morph)
+                cy: ui.lerp(clock.cy(clock.aAm), clock.cy(clock.bAm), ui.morph)
+                s: ui.lerp(1, clock.cardAmPx / clock.bigAmPx, ui.morph)
+            }
+            ClockPart {
+                id: ampmCard
+                visible: ui.use12h
+                text: ui.amPmStr
+                colour: ui.cSecondary
+                fontFamily: ui.caeSans
+                size: clock.cardAmPx
+                opacity: 0.85 * ui.morph
+                weight: Font.Medium
+                cx: ui.lerp(clock.cx(clock.aAm), clock.cx(clock.bAm), ui.morph)
+                cy: ui.lerp(clock.cy(clock.aAm), clock.cy(clock.bAm), ui.morph)
+                s: ui.lerp(clock.bigAmPx / clock.cardAmPx, 1, ui.morph)
+            }
+            Text {
+                x: clock.bColon.x; y: clock.bColon.y
+                width: clock.bColon.width; height: clock.bColon.height
+                text: ":"
+                font.family: ui.clockFont
+                font.pixelSize: clock.cardDigitPx
+                color: ui.cTertiary
+                opacity: 0.8 * Math.max(0, Math.min(1, (ui.morph - 0.5) * 3))
+                scale: 0.3 + 0.7 * Math.max(0, Math.min(1, (ui.morph - 0.5) * 2))
+            }
+            Rectangle {
+                id: pill
+                readonly property real t: ui.morph
+                x: ui.lerp(clock.aPill.x, clock.bPill.x, t)
+                y: ui.lerp(clock.aPill.y, clock.bPill.y, t)
+                width: ui.lerp(clock.aPill.width, clock.bPill.width, t)
+                height: ui.lerp(clock.aPill.height, clock.bPill.height, t)
+                radius: height / 2
+                color: Qt.alpha(ui.cPrimary, 0.14)
+                border.width: 1
+                border.color: Qt.alpha(ui.cPrimary, 0.25)
+                opacity: ui.pillP
+                scale: 0.7 + 0.3 * ui.pillP
+
+                FlowText {
+                    id: pillText
+                    anchors.centerIn: parent
+                    text: ui.dateStr
+                    colour: ui.cPrimary
+                    stagger: 18
+                    rise: 12
+                    font.family: ui.caeSans
+                    font.pixelSize: ui.lerp(idleRef.pillTextPx, cardRef.pillTextItem.font.pixelSize, pill.t)
+                    font.letterSpacing: 2
+                    font.weight: Font.Bold
+                }
+            }
+        }
+    }
+
+    // ---- Input ----
+    focus: true
+    Keys.onPressed: event => {
+        if (ui.phase === "idle" || ui.phase === "boot") {
+            if (event.key === Qt.Key_Escape) return;
+            ui.toCard();
+            if (event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32)
+                passwordInput.insert(passwordInput.length, event.text);
+            event.accepted = true;
+        }
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: ui.phase === "idle"
+        onClicked: ui.toCard()
+    }
+
+    function toCard(): void {
+        if (ui.phase !== "idle") return;
+        ui.phase = "card";
+        clock.measure();
+        toCardAnim.restart();
+        passwordInput.forceActiveFocus();
+        auth.ensureAuthenticating();
+        idleTimer.restart();
+    }
+    function toIdle(): void {
+        if (ui.phase !== "card" || auth.isAuthenticating) return;
+        passwordInput.text = "";
+        ui.message = "";
+        ui.phase = "idle";
+        toIdleAnim.restart();
+        ui.forceActiveFocus();
+    }
+    function submit(): void {
+        if (passwordInput.length === 0 || auth.isAuthenticating) return;
+        const pass = passwordInput.text;
+        passwordInput.text = "";
+        if (ui.testMode) {
+            if (pass === "test") auth.succeeded(); else { ui.message = "Incorrect password"; shakeAnim.restart(); }
+            return;
+        }
+        auth.startLogin(pass);
+    }
+    function power(what: string): void {
+        if (ui.testMode) { console.warn("power:", what); return; }
+        // Same calls Caelestia's lock screen makes (ConfirmationMode.Skip = 0).
+        if (what === "shutdown") sessionManagement.requestShutdown(0);
+        else if (what === "reboot") sessionManagement.requestReboot(0);
+    }
+
+    // Back to the big clock after a while without typing.
+    Timer {
+        id: idleTimer
+        interval: 30000
+        onTriggered: if (passwordInput.length === 0) ui.toIdle()
+    }
+
+    AuthHandler {
+        id: auth
+        authenticatorTarget: (typeof authenticator !== "undefined") ? authenticator : null
+        onShakeRequested: shakeAnim.restart()
+        onFocusSecretRequested: passwordInput.forceActiveFocus()
+        onMessageChanged: msg => ui.message = msg ? msg.split("\n")[0] : ""
+        onClearPasswordRequested: passwordInput.text = ""
+        onSucceeded: exitAnim.restart()
+    }
+
+    SessionManagement {
+        id: sessionManagement
+    }
+
+    // ---- Animations ----
+    SequentialAnimation {
+        id: shakeAnim
+        NumberAnimation { target: shake; property: "x"; to: -14; duration: 60; easing.type: Easing.OutQuad }
+        NumberAnimation { target: shake; property: "x"; to: 12; duration: 80; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: shake; property: "x"; to: -8; duration: 70; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: shake; property: "x"; to: 4; duration: 60; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: shake; property: "x"; to: 0; duration: 60; easing.type: Easing.OutQuad }
+    }
+
+    // Unlocked: the card and clock fall away and the wallpaper clears, then the
+    // locker exits and the desktop is there.
+    SequentialAnimation {
+        id: exitAnim
+        ParallelAnimation {
+            NumberAnimation { target: ui; property: "exitP"; from: 0; to: 1; duration: 380; easing.type: Easing.InCubic }
+            NumberAnimation { target: ui; property: "bgBlur"; to: 0; duration: 380; easing.type: Easing.OutCubic }
+        }
+        ScriptAction {
+            script: {
+                if (ui.testMode) ui.testUnlocked();
+                else Qt.quit();
+            }
+        }
+    }
+
+    // Starting up: hold until everything is loaded, then animate in.
+    onReadyChanged: if (ready && phase === "starting") start()
+    function start(): void {
+        // Tell the session-flow KWin effect we are fully drawn so it can hand over.
+        if (ui.Window.window) ui.Window.window.title = "csf-ready";
+        clock.measure();
+        if (ui.bootMode) {
+            ui.phase = "boot";
+            bootIn.restart();
+        } else {
+            ui.phase = "idle";
+            ui.revealR = 1500;
+            lockIn.restart();
+        }
+    }
+
+    SequentialAnimation {
+        id: bootIn
+        // The boot splash left the logo and title on screen; give it a beat, then open up.
+        PauseAnimation { duration: 250 }
+        ParallelAnimation {
+            ScriptAction { script: title.shown = false }
+            NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 650; easing.type: Easing.InCubic }
+            NumberAnimation { target: ui; property: "logoGone"; from: 0; to: 1; duration: 650; easing.type: Easing.InCubic }
+            SequentialAnimation {
+                PauseAnimation { duration: 380 }
+                ParallelAnimation {
+                    NumberAnimation { target: ui; property: "revealR"; from: 0; to: 1500; duration: 1250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+                    NumberAnimation { target: ui; property: "wallZoom"; from: 1.12; to: 1.0; duration: 1400; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+                }
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: 560 }
+                ScriptAction { script: ui.clockIn() }
+            }
+        }
+        ScriptAction { script: if (ui.phase === "boot") ui.phase = "idle" }
+    }
+
+    SequentialAnimation {
+        id: lockIn
+        ScriptAction { script: ui.clockIn() }
+    }
+
+    function clockIn(): void { clockInAnim.restart(); }
+    SequentialAnimation {
+        id: clockInAnim
+        ScriptAction { script: hours.shown = true }
+        PauseAnimation { duration: 110 }
+        ScriptAction { script: minutes.shown = true }
+        PauseAnimation { duration: 140 }
+        ScriptAction { script: { ampm.shown = true; ampmCard.shown = true; } }
+        PauseAnimation { duration: 60 }
+        ParallelAnimation {
+            NumberAnimation { target: ui; property: "pillP"; from: 0; to: 1; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+            ScriptAction { script: pillText.shown = true }
+        }
+        PauseAnimation { duration: 150 }
+        NumberAnimation { target: prompt; property: "p"; from: 0; to: 1; duration: 450; easing.type: Easing.OutCubic }
+    }
+
+    ParallelAnimation {
+        id: toCardAnim
+        NumberAnimation { target: prompt; property: "p"; to: 0; duration: 200; easing.type: Easing.InCubic }
+        NumberAnimation { target: ui; property: "bgBlur"; to: 0.5; duration: 450; easing.type: Easing.OutCubic }
+        NumberAnimation { target: ui; property: "morph"; to: 1; duration: 800; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
+        NumberAnimation { target: ui; property: "cardP"; to: 1; duration: 600; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+    }
+
+    ParallelAnimation {
+        id: toIdleAnim
+        NumberAnimation { target: ui; property: "bgBlur"; to: 0; duration: 450; easing.type: Easing.OutCubic }
+        NumberAnimation { target: ui; property: "morph"; to: 0; duration: 700; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
+        NumberAnimation { target: ui; property: "cardP"; to: 0; duration: 450; easing.type: Easing.InCubic }
+        SequentialAnimation {
+            PauseAnimation { duration: 450 }
+            NumberAnimation { target: prompt; property: "p"; to: 1; duration: 400; easing.type: Easing.OutCubic }
+        }
+    }
+}

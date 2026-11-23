@@ -10,21 +10,23 @@ Item {
     id: root
 
     property bool play: false
+    // Show the logo already finished (as the boot splash leaves it), then only float the stars.
+    property bool atRest: false
     property color topColour: "#ffb4a9"
     property color bottomColour: "#f1dedc"
     property color badgeColour: topColour
     property color badgeIconColour: "#561e17"
     property color badgeStrokeColour: "#1a1110"
 
-    property real blurAmount: 1.0
-    property real star1Opacity: 0
-    property real star2Opacity: 0
-    property real star3Opacity: 0
-    property real star1Scale: 0
-    property real star2Scale: 0
-    property real star3Scale: 0
-    property real badgeOpacity: 0
-    property real badgeScale: 0
+    property real blurAmount: atRest ? 0 : 1.0
+    property real star1Opacity: atRest ? 1 : 0
+    property real star2Opacity: atRest ? 1 : 0
+    property real star3Opacity: atRest ? 1 : 0
+    property real star1Scale: atRest ? 1 : 0
+    property real star2Scale: atRest ? 1 : 0
+    property real star3Scale: atRest ? 1 : 0
+    property real badgeOpacity: atRest ? 1 : 0
+    property real badgeScale: atRest ? 1 : 0
 
     implicitWidth: 128
     implicitHeight: 90.38
@@ -35,8 +37,8 @@ Item {
         anchors.centerIn: parent
         width: 128
         height: 90.38
-        scale: 0
-        opacity: 0
+        scale: root.atRest ? 1 : 0
+        opacity: root.atRest ? 1 : 0
 
         layer.enabled: root.blurAmount > 0
         layer.smooth: true
@@ -207,8 +209,8 @@ Item {
 
     // Caelestia's idle float for the stars, while the system finishes loading.
     SequentialAnimation {
-        running: root.play
-        PauseAnimation { duration: 2500 }
+        running: root.play || root.atRest
+        PauseAnimation { duration: root.atRest ? 0 : 2500 }
         ParallelAnimation {
             SequentialAnimation {
                 loops: Animation.Infinite
