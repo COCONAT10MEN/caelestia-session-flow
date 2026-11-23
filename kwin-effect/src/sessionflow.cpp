@@ -17,6 +17,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QTimer>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -103,6 +104,7 @@ SessionFlowEffect::SessionFlowEffect()
             m_opacity = 0.0;
             m_revealing = false;
             m_greeterSeenValid = false;
+            endBootQuiet();
             startUnlock();
         }
     });
@@ -118,11 +120,59 @@ SessionFlowEffect::SessionFlowEffect()
 
     if (effects->isScreenLocked()) {
         cover();
+        if (m_bootImage) {
+            bootQuiet();
+        }
+    }
+}
+
+static QString runtimeMarker(const char *name)
+{
+    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    return (runtime.isEmpty() ? QDir::tempPath() : runtime) + QStringLiteral("/caelestia-session-flow/") + QLatin1String(name);
+}
+
+void SessionFlowEffect::bootQuiet()
+{
+    effects->hideCursor();
+    m_cursorHidden = true;
+    // Effects load in name order, so startupfeedback isn't loaded yet; do it right after.
+    QTimer::singleShot(0, this, [this]() {
+        if (effects->isEffectLoaded(QStringLiteral("startupfeedback"))) {
+            effects->unloadEffect(QStringLiteral("startupfeedback"));
+            m_feedbackUnloaded = true;
+            qWarning("caelestia-session-flow: launch feedback off until unlock");
+        }
+    });
+    // Cursor back on the first mouse move once the lock screen has opened.
+    m_mouseWatch = connect(effects, &EffectsHandler::mouseChanged, this, [this]() {
+        if (m_cursorHidden && QFileInfo::exists(runtimeMarker("revealed"))) {
+            effects->showCursor();
+            m_cursorHidden = false;
+            disconnect(m_mouseWatch);
+            qWarning("caelestia-session-flow: cursor back (mouse moved after the opening)");
+        }
+    });
+    qWarning("caelestia-session-flow: boot: cursor hidden");
+}
+
+void SessionFlowEffect::endBootQuiet()
+{
+    if (m_cursorHidden) {
+        effects->showCursor();
+        m_cursorHidden = false;
+    }
+    disconnect(m_mouseWatch);
+    if (m_feedbackUnloaded) {
+        effects->loadEffect(QStringLiteral("startupfeedback"));
+        m_feedbackUnloaded = false;
+        qWarning("caelestia-session-flow: launch feedback back on");
     }
 }
 
 SessionFlowEffect::~SessionFlowEffect()
 {
+    endBootQuiet();
     if (m_escapeGuard && input()) {
         input()->uninstallInputEventFilter(m_escapeGuard.get());
     }

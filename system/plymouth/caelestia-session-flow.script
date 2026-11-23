@@ -11,8 +11,8 @@ Window.SetBackgroundBottomColor(0, 0, 0);
 if (Plymouth.GetMode() != "boot") {
     scale = Window.GetHeight() / 1080;
     logo = Image("logo.png");
-    if (scale != 1) logo = logo.Scale(420 * scale, 390 * scale);
+    if (scale != 1) logo = logo.Scale(340 * scale, 300 * scale);
     sprite = Sprite(logo);
-    sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 210 * scale);
-    sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 228 * scale);
+    sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 170 * scale);
+    sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 150 * scale);
 }

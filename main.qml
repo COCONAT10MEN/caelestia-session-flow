@@ -57,17 +57,4 @@ Scope {
         running: true
         command: ["sh", root.pluginDir + "/desktop-ready.sh"]
     }
-
-    // Boot frame: redraw when the colour scheme changes (no polling, a file watch).
-    Process {
-        id: renderFrame
-        command: ["sh", root.pluginDir + "/render-boot-frame.sh"]
-    }
-    FileView {
-        path: Quickshell.env("HOME") + "/.local/state/caelestia/scheme.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: if (!renderFrame.running) renderFrame.running = true
-        onLoaded: if (!renderFrame.running) renderFrame.running = true
-    }
 }

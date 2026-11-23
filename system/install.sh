@@ -28,7 +28,7 @@ frames="$home/.cache/caelestia-session-flow/plymouth"
 state=/var/lib/caelestia-session-flow
 stamp="$(date +%Y%m%d-%H%M%S)"
 
-[ -s "$frames/count" ] || { echo "Boot splash frames missing. First run (as yourself): sh $here/render-plymouth-frames.sh" >&2; exit 1; }
+[ -s "$frames/logo.png" ] || { echo "Splash logo missing. First run (as yourself): sh $here/render-plymouth-frames.sh" >&2; exit 1; }
 command -v startplasma-wayland >/dev/null || { echo "Plasma (Wayland) not found." >&2; exit 1; }
 
 echo "Backing up what this changes to $state/backup-$stamp"
@@ -102,7 +102,7 @@ rm -rf "$theme"
 install -d "$theme"
 install -m644 "$here/plymouth/caelestia-session-flow.plymouth" "$theme/"
 install -m644 "$here/plymouth/caelestia-session-flow.script" "$theme/"
-install -m644 "$frames/intro-$(( $(cat "$frames/count") - 1 )).png" "$theme/logo.png"
+install -m644 "$frames/logo.png" "$theme/logo.png"
 
 echo "Kernel: start the monitor at its desktop refresh rate"
 param=""

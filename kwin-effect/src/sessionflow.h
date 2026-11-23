@@ -65,6 +65,14 @@ private:
 
     // Stops Esc from reaching KDE's lock screen, which turns the monitor off on Esc.
     std::unique_ptr<EscapeGuard> m_escapeGuard;
+
+    // Boot: no cursor and no launch feedback (the bouncing icon by the cursor) until the
+    // lock screen has opened and the mouse moves / until unlock.
+    void bootQuiet();
+    void endBootQuiet();
+    bool m_cursorHidden = false;
+    bool m_feedbackUnloaded = false;
+    QMetaObject::Connection m_mouseWatch;
 };
 
 } // namespace KWin

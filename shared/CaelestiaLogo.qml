@@ -12,6 +12,11 @@ Item {
     property bool play: false
     // Show the logo already finished (as the boot splash leaves it), then only float the stars.
     property bool atRest: false
+    // Draw everything invisibly from the first frame (opacity 0.004 on black is invisible),
+    // so the stars and badge are already built when they pop in: no hitch on their first frame.
+    property bool prewarm: false
+    readonly property real minO: prewarm ? 0.004 : 0
+    readonly property real minS: prewarm ? 0.02 : 0
     property color topColour: "#ffb4a9"
     property color bottomColour: "#f1dedc"
     property color badgeColour: topColour
@@ -37,8 +42,8 @@ Item {
         anchors.centerIn: parent
         width: 128
         height: 90.38
-        scale: root.atRest ? 1 : 0
-        opacity: root.atRest ? 1 : 0
+        scale: root.atRest ? 1 : root.minS
+        opacity: root.atRest ? 1 : root.minO
 
         layer.enabled: root.blurAmount > 0
         layer.smooth: true
@@ -73,8 +78,8 @@ Item {
             id: star1
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            opacity: root.star1Opacity
-            scale: root.star1Scale
+            opacity: Math.max(root.minO, root.star1Opacity)
+            scale: Math.max(root.minS, root.star1Scale)
             ShapePath {
                 fillColor: root.topColour
                 strokeColor: "transparent"
@@ -86,8 +91,8 @@ Item {
             id: star2
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            opacity: root.star2Opacity
-            scale: root.star2Scale
+            opacity: Math.max(root.minO, root.star2Opacity)
+            scale: Math.max(root.minS, root.star2Scale)
             ShapePath {
                 fillColor: root.topColour
                 strokeColor: "transparent"
@@ -99,8 +104,8 @@ Item {
             id: star3
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            opacity: root.star3Opacity
-            scale: root.star3Scale
+            opacity: Math.max(root.minO, root.star3Opacity)
+            scale: Math.max(root.minS, root.star3Scale)
             ShapePath {
                 fillColor: root.topColour
                 strokeColor: "transparent"
@@ -113,8 +118,8 @@ Item {
             y: 65.23
             width: 41
             height: 41
-            opacity: root.badgeOpacity
-            scale: 1.2423 * root.badgeScale
+            opacity: Math.max(root.minO, root.badgeOpacity)
+            scale: 1.2423 * Math.max(root.minS, root.badgeScale)
 
             Shape {
                 preferredRendererType: Shape.CurveRenderer

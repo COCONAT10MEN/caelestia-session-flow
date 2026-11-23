@@ -5,7 +5,7 @@
 // Caelestia's LockScreenUi. Authentication is Caelestia's own AuthHandler talking to
 // kscreenlocker's authenticator; this file only draws the screen around it.
 //
-// Phases: "boot" (picks up the boot splash: logo + title), "idle" (big stacked clock
+// Phases: "boot" (Caelestia's logo intro after a black boot splash), "idle" (big stacked clock
 // over the wallpaper) and "card" (password card with the compact clock).
 import QtQuick
 import QtQuick.Effects
@@ -84,7 +84,7 @@ Item {
     }
     onTestModeChanged: if (testMode) desktopReady = true
     Component.onCompleted: if (testMode) desktopReady = true
-    // Boot intro: same timing as Caelestia's About page logo, then the title writes in.
+    // Boot intro: Caelestia's logo, same timing as on its About page.
     // Opening into the lock screen waits for the intro, the wallpaper and the desktop.
     SequentialAnimation {
         id: bootIntro
@@ -92,9 +92,7 @@ Item {
         // setup work; start moving only after that.
         PauseAnimation { duration: 600 }
         ScriptAction { script: logo.play = true }
-        PauseAnimation { duration: 1250 }
-        ScriptAction { script: title.shown = true }
-        PauseAnimation { duration: 1500 }
+        PauseAnimation { duration: 2750 }
         ScriptAction { script: ui.bootGateOpen = true }
     }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
@@ -226,8 +224,8 @@ Item {
         visible: false
         layer.enabled: true
         Rectangle {
-            x: stage.mapToItem(ui, 960, 470).x - ui.revealR * stage.k
-            y: stage.mapToItem(ui, 960, 470).y - ui.revealR * stage.k
+            x: stage.mapToItem(ui, 960, 515).x - ui.revealR * stage.k
+            y: stage.mapToItem(ui, 960, 515).y - ui.revealR * stage.k
             width: ui.revealR * 2 * stage.k
             height: width
             radius: width / 2
@@ -275,29 +273,16 @@ Item {
         scale: k
         transformOrigin: Item.TopLeft
 
-        // Boot: Caelestia's logo intro and the title play here (GPU, full refresh rate);
+        // Boot: Caelestia's logo intro plays here (GPU, full refresh rate);
         // the boot splash before us stays black.
-        FlowText {
-            id: title
-            visible: ui.bootMode
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 608
-            text: "Caelestia KDE"
-            colour: ui.cOnSurface
-            stagger: 40
-            outDuration: 220
-            rise: 22
-            font.family: sansFlex.status === FontLoader.Ready ? sansFlex.font.family : "Noto Sans"
-            font.pixelSize: 58
-            font.weight: Font.DemiBold
-            font.variableAxes: ({ "wdth": 110 })
-        }
-
         CaelestiaLogo {
             id: logo
             visible: ui.bootMode && ui.logoGone < 1
+            prewarm: true
+            // Centred on what you see (the badge hangs off the box's bottom right):
+            // measured from a render, the drawn logo is centred 25 px above the box centre.
             x: 960 - width / 2
-            y: 470 - height / 2
+            y: 540 - height / 2 - 25
             scale: 2.3 * (1 - ui.logoGone)
             rotation: ui.logoSpin
             opacity: 1 - ui.logoGone * ui.logoGone
@@ -906,7 +891,6 @@ Item {
     SequentialAnimation {
         id: bootIn
         ParallelAnimation {
-            ScriptAction { script: title.shown = false }
             NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 480; easing.type: Easing.InCubic }
             NumberAnimation { target: ui; property: "logoGone"; from: 0; to: 1; duration: 480; easing.type: Easing.InCubic }
             SequentialAnimation {
@@ -921,7 +905,14 @@ Item {
                 ScriptAction { script: ui.clockIn() }
             }
         }
-        ScriptAction { script: if (ui.phase === "boot") ui.phase = "idle" }
+        ScriptAction {
+            script: {
+                if (ui.phase === "boot") ui.phase = "idle";
+                // The KWin effect shows the cursor again once this exists and the mouse moves.
+                if (!ui.testMode)
+                    readySignal.connectSource("sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\" && touch \"$d/revealed\"'");
+            }
+        }
     }
 
     SequentialAnimation {
