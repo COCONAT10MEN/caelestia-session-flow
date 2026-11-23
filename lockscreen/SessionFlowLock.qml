@@ -244,7 +244,9 @@ Item {
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1.0
         autoPaddingEnabled: false
-        visible: ui.revealR > 0
+        // Always drawn (an empty mask draws nothing): its shaders and buffers get built
+        // while the boot logo is still up, not in the first frame of the reveal.
+        visible: true
     }
 
     // ---- Everything else lives in a 1920x1080 design space, scaled to the screen ----
@@ -298,7 +300,9 @@ Item {
             id: idleRef
             anchors.centerIn: parent
             s: 2.0
-            opacity: 0
+            // Drawn at near-zero opacity so the big clock's glyphs are uploaded before the
+            // clock first writes itself in (no hitch on its first frame).
+            opacity: 0.004
             clockFont: ui.clockFont
             sansFont: ui.caeSans
             hourText: ui.hourStr
