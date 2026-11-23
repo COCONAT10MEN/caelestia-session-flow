@@ -303,7 +303,7 @@ static constexpr auto s_ghostDuration = 420ms;
 static constexpr auto s_unlockHold = 80ms;
 // With the shell's intro, the app windows grow in together with the frame, after the
 // desktop's icons and widgets have started popping in.
-static constexpr auto s_windowsHoldShellIntro = 400ms;
+static constexpr auto s_windowsHoldShellIntro = 440ms;
 // The lock screen's last frame is only the wallpaper by then (the card has gone), so with
 // the shell's intro it clears quickly and lets the desktop's own animation be seen.
 static constexpr auto s_ghostDurationShellIntro = 240ms;
