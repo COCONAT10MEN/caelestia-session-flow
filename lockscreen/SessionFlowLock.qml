@@ -12,13 +12,16 @@ import QtQuick.Effects
 import QtMultimedia
 import org.kde.plasma.plasma5support as P5
 import org.kde.plasma.private.sessions
+import M3Shapes
 import "../components"
 
 Item {
     id: ui
 
     // ---- What Caelestia's LockScreen.qml expects from its UI ----
-    readonly property Item activePasswordPill: passwordInput
+    // The locker focuses this when the screen shows: our key catcher until the card is
+    // open, then the password field.
+    readonly property Item activePasswordPill: phase === "card" ? passwordInput : ui
     function ensureAuthenticating() { auth.ensureAuthenticating(); }
     function handleMessage(msg) { auth.handleMessage(msg); }
 
@@ -31,6 +34,7 @@ Item {
     property color cOnSurface: "#f1dedc"
     property color cOnSurfaceVariant: "#d8c2be"
     property color cSurfaceContainer: "#271d1c"
+    property color cSurfaceVariant: "#534341"
     property string clockFont: "Rubik"
     property string caeSans: ""
     readonly property string cardSans: "Noto Sans"
@@ -120,6 +124,7 @@ Item {
                     if (col("onSurface")) ui.cOnSurface = col("onSurface");
                     if (col("onSurfaceVariant")) ui.cOnSurfaceVariant = col("onSurfaceVariant");
                     if (col("surfaceContainer")) ui.cSurfaceContainer = col("surfaceContainer");
+                    if (col("surfaceVariant")) ui.cSurfaceVariant = col("surfaceVariant");
                 } else if (source.indexOf("shell.json") >= 0 && out) {
                     const cfg = JSON.parse(out);
                     const f = (cfg.appearance || {}).font || {};
@@ -369,64 +374,149 @@ Item {
                 y: 616
                 go: ui.morph > 0.55
                 order: 3
-                Rectangle {
-                    width: 300; height: 48; radius: 24
-                    color: Qt.rgba(ui.cSurfaceContainer.r, ui.cSurfaceContainer.g, ui.cSurfaceContainer.b, 0.85)
-                    border.width: passwordInput.activeFocus ? 1 : 0
-                    border.color: Qt.alpha(ui.cPrimary, 0.35)
 
-                    Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: auth.isAuthenticating ? "progress_activity" : "lock"; font.family: ui.icons; font.pixelSize: 20; color: ui.cOnSurfaceVariant
-                        RotationAnimation on rotation { running: auth.isAuthenticating; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
-                    }
+                // Same behaviour as the Minimalist V2 theme's password field: it widens
+                // while you type, each character pops in as a random Material shape and
+                // settles into a dot, the send button turns from a circle into an arrow.
+                Item {
+                    width: 365; height: 48
 
-                    TextInput {
-                        id: passwordInput
-                        anchors.fill: parent
-                        anchors.leftMargin: 44
-                        anchors.rightMargin: 48
-                        verticalAlignment: TextInput.AlignVCenter
-                        echoMode: TextInput.Password
-                        color: "transparent"
-                        selectionColor: "transparent"
-                        cursorVisible: false
-                        cursorDelegate: Item {}
-                        enabled: !auth.isAuthenticating && !auth.graceLocked
-                        focus: true
-                        Keys.onReturnPressed: ui.submit()
-                        Keys.onEnterPressed: ui.submit()
-                        Keys.onEscapePressed: ui.toIdle()
-                        onTextChanged: { if (text.length > 0) ui.message = ""; idleTimer.restart(); }
-                        function clearPassword() { text = ""; }
-                    }
-
-                    Text {
+                    Rectangle {
+                        id: field
                         anchors.centerIn: parent
-                        visible: passwordInput.length === 0
-                        text: ui.message !== "" ? ui.message : (auth.lockoutActive ? auth.lockoutText : "Enter your password")
-                        font.family: ui.cardSans; font.pixelSize: 18
-                        color: ui.message !== "" ? "#ffb4ab" : ui.cOnSurfaceVariant
-                        elide: Text.ElideRight
-                        width: Math.min(implicitWidth, 200)
-                    }
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 8
-                        Repeater {
-                            model: Math.min(passwordInput.length, 14)
+                        width: auth.isAuthenticating || passwordInput.length === 0 ? 300 : 365
+                        height: 48
+                        radius: 24
+                        color: Qt.rgba(ui.cSurface.r, ui.cSurface.g, ui.cSurface.b, 0.5)
+                        Behavior on width { NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.42, 1.67, 0.21, 0.9, 1, 1] } }
+
+                        // Lock icon; a spinning, shape-shifting blob while the password is checked.
+                        Text {
+                            x: 16; anchors.verticalCenter: parent.verticalCenter
+                            text: "lock"; font.family: ui.icons; font.pixelSize: 20; color: ui.cOnSurfaceVariant
+                            opacity: auth.isAuthenticating ? 0 : 1
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                        }
+                        MaterialShape {
+                            id: checking
+                            x: 12; anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: 26
+                            color: ui.cPrimary
+                            animationDuration: 350
+                            property int i: 0
+                            readonly property var pool: [MaterialShape.Gem, MaterialShape.Sunny, MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.VerySunny]
+                            shape: pool[i]
+                            opacity: auth.isAuthenticating ? 1 : 0
+                            scale: auth.isAuthenticating ? 1 : 0.4
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                            Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.42, 1.67, 0.21, 0.9, 1, 1] } }
+                            Timer { interval: 420; repeat: true; running: auth.isAuthenticating; onTriggered: checking.i = (checking.i + 1) % checking.pool.length }
+                            RotationAnimation on rotation { running: auth.isAuthenticating; from: 0; to: 360; duration: 1600; loops: Animation.Infinite }
+                        }
+
+                        TextInput {
+                            id: passwordInput
+                            anchors.fill: parent
+                            anchors.leftMargin: 44
+                            anchors.rightMargin: 48
+                            verticalAlignment: TextInput.AlignVCenter
+                            echoMode: TextInput.Password
+                            color: "transparent"
+                            selectionColor: "transparent"
+                            cursorVisible: false
+                            cursorDelegate: Item {}
+                            enabled: !auth.isAuthenticating && !auth.graceLocked && ui.phase === "card"
+                            Keys.onReturnPressed: ui.submit()
+                            Keys.onEnterPressed: ui.submit()
+                            Keys.onEscapePressed: ui.toIdle()
+                            property int lastLength: 0
+                            onTextChanged: {
+                                if (length > lastLength) dots.newest = length - 1;
+                                lastLength = length;
+                                if (length > 0) ui.message = "";
+                                idleTimer.restart();
+                            }
+                            function clearPassword() { text = ""; }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: passwordInput.length === 0
+                            text: ui.message !== "" ? ui.message : (auth.lockoutActive ? auth.lockoutText : "Enter your password")
+                            font.family: ui.cardSans; font.pixelSize: 18
+                            color: ui.message !== "" ? "#ffb4ab" : ui.cOnSurfaceVariant
+                            elide: Text.ElideRight
+                            width: Math.min(implicitWidth, 210)
+                        }
+
+                        Row {
+                            id: dots
+                            property int newest: -1
+                            anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: -6
+                            spacing: 8
+
+                            Repeater {
+                                model: Math.min(passwordInput.length, 16)
+                                MaterialShape {
+                                    id: dot
+                                    required property int index
+                                    readonly property bool isNew: index === dots.newest
+                                    readonly property var pool: [MaterialShape.Gem, MaterialShape.Sunny, MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.VerySunny]
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    implicitSize: 15
+                                    color: ui.cOnSurface
+                                    animationDuration: 350
+                                    shape: isNew ? pool[Math.floor(Math.random() * pool.length)] : MaterialShape.Circle
+                                    Component.onCompleted: if (isNew) settle.start()
+                                    Timer { id: settle; interval: 300; onTriggered: dot.shape = MaterialShape.Circle }
+                                    SequentialAnimation on scale {
+                                        running: dot.isNew
+                                        NumberAnimation { from: 0; to: 1.4; duration: 180; easing.type: Easing.OutCubic }
+                                        NumberAnimation { to: 1.0; duration: 150 }
+                                    }
+                                    NumberAnimation on opacity { running: dot.isNew; from: 0; to: 1; duration: 200 }
+                                }
+                            }
+
                             Rectangle {
-                                width: 10; height: 10; radius: 5; color: ui.cOnSurface
-                                scale: 0
-                                NumberAnimation on scale { from: 0; to: 1; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.42, 1.67, 0.21, 0.9, 1, 1] }
+                                id: caret
+                                property bool blink: true
+                                visible: passwordInput.length > 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 2; height: 25
+                                color: ui.cOnSurface
+                                opacity: blink ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: 200 } }
+                                Timer { running: caret.visible; repeat: true; interval: 530; onTriggered: caret.blink = !caret.blink }
                             }
                         }
-                    }
-                    Rectangle {
-                        x: parent.width - width - 6; anchors.verticalCenter: parent.verticalCenter
-                        width: 36; height: 36; radius: 18
-                        color: passwordInput.length > 0 ? ui.cPrimary : Qt.rgba(1, 1, 1, 0.08)
-                        Behavior on color { ColorAnimation { duration: 200 } }
-                        Text { anchors.centerIn: parent; text: "arrow_forward"; font.family: ui.icons; font.pixelSize: 20; color: passwordInput.length > 0 ? ui.cOnPrimary : ui.cOnSurface }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ui.submit() }
+
+                        // Send: a circle that becomes an arrow once there is something to send.
+                        Item {
+                            width: parent.height - 8; height: width
+                            anchors.right: parent.right; anchors.rightMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            MaterialShape {
+                                anchors.centerIn: parent
+                                rotation: 90
+                                implicitSize: parent.width * 1.05
+                                animationDuration: 350
+                                shape: passwordInput.length === 0 ? MaterialShape.Circle : MaterialShape.Arrow
+                                color: passwordInput.length === 0 ? ui.cSurfaceVariant : ui.cPrimary
+                                scale: passwordInput.length === 0 ? 0.9 : (sendMouse.containsMouse ? 0.8 : 0.7)
+                                Behavior on color { ColorAnimation { duration: 200 } }
+                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: "arrow_forward"; font.family: ui.icons; font.pixelSize: 18
+                                color: ui.cOnSurface
+                                opacity: passwordInput.length === 0 ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: 200 } }
+                            }
+                            MouseArea { id: sendMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ui.submit() }
+                        }
                     }
                 }
             }
@@ -595,14 +685,13 @@ Item {
 
     // ---- Input ----
     focus: true
+    // Any key opens the card (and is not typed into the password). Meta alone is left
+    // out: it is what locked the screen a moment ago (Meta+L).
     Keys.onPressed: event => {
-        if (ui.phase === "idle" || ui.phase === "boot") {
-            if (event.key === Qt.Key_Escape) return;
-            ui.toCard();
-            if (event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32)
-                passwordInput.insert(passwordInput.length, event.text);
-            event.accepted = true;
-        }
+        if (ui.phase !== "idle" || event.isAutoRepeat || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R)
+            return;
+        ui.toCard();
+        event.accepted = true;
     }
     MouseArea {
         anchors.fill: parent
@@ -708,6 +797,7 @@ Item {
     // Starting up: hold until everything is loaded, then animate in.
     onReadyChanged: if (ready && phase === "starting") start()
     function start(): void {
+        ui.forceActiveFocus();
         // Tell the session-flow KWin effect we are fully drawn so it can hand over.
         if (!ui.testMode)
             readySignal.connectSource("sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\" && touch \"$d/greeter-ready\"'");
