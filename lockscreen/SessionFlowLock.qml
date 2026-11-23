@@ -769,6 +769,24 @@ Item {
         onSucceeded: exitAnim.restart()
     }
 
+    // Esc never reaches us while the session-flow KWin effect is loaded (it keeps Esc
+    // away from KDE's locker, which would turn the monitor off). It writes this file
+    // instead; we wait on it with inotifywait (no polling) and go back to the clock.
+    P5.DataSource {
+        id: escWatch
+        engine: "executable"
+        // Each wait gets a new source name: the engine answers a repeated name from its cache.
+        property int round: 0
+        function cmd(n) { return "sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\"; touch \"$d/escape\"; command -v inotifywait >/dev/null || exec sleep infinity; exec inotifywait -qq -e close_write \"$d/escape\"' # " + n; }
+        connectedSources: ui.testMode ? [] : [cmd(0)]
+        onNewData: source => {
+            disconnectSource(source);
+            if (ui.phase === "card") ui.toIdle();
+            const next = cmd(++round);
+            Qt.callLater(() => escWatch.connectSource(next));
+        }
+    }
+
     P5.DataSource {
         id: readySignal
         engine: "executable"

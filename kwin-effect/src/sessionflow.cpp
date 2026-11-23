@@ -8,6 +8,8 @@
 #include "effect/effecthandler.h"
 #include "effect/effectwindow.h"
 #include "opengl/glutils.h"
+#include "input.h"
+#include "input_event.h"
 
 #include <KConfig>
 #include <KConfigGroup>
@@ -53,8 +55,40 @@ static QString lockWallpaperPath()
     return url.startsWith(QLatin1String("file:")) ? QUrl(url).toLocalFile() : url;
 }
 
+// KDE's lock screen turns the monitor off when Esc is released (kscreenlocker's
+// UnlockApp::eventFilter, no setting for it). While the screen is locked this filter
+// keeps Esc away from it and tells our lock screen instead, which goes back to its clock.
+class EscapeGuard : public InputEventFilter
+{
+public:
+    EscapeGuard()
+        : InputEventFilter(InputFilterOrder::VirtualTerminal)
+    {
+    }
+
+    bool keyboardKey(KeyboardKeyEvent *event) override
+    {
+        if (event->key != Qt::Key_Escape || !effects || !effects->isScreenLocked()) {
+            return false;
+        }
+        if (event->state == KeyboardKeyState::Pressed) {
+            const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+            const QString dir = (runtime.isEmpty() ? QDir::tempPath() : runtime) + QStringLiteral("/caelestia-session-flow");
+            QDir().mkpath(dir);
+            QFile f(dir + QStringLiteral("/escape"));
+            if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                f.write(QByteArray::number(QDateTime::currentMSecsSinceEpoch()));
+            }
+        }
+        return true; // press, repeat and release all stay away from the lock screen
+    }
+};
+
 SessionFlowEffect::SessionFlowEffect()
 {
+    m_escapeGuard = std::make_unique<EscapeGuard>();
+    input()->installInputEventFilter(m_escapeGuard.get());
+
     // Loaded while already locked = KWin is starting a session locked (boot): hold the
     // boot splash's last frame. Otherwise hold the lock screen's first look.
     loadCurtainImage(effects->isScreenLocked());
@@ -87,7 +121,12 @@ SessionFlowEffect::SessionFlowEffect()
     }
 }
 
-SessionFlowEffect::~SessionFlowEffect() = default;
+SessionFlowEffect::~SessionFlowEffect()
+{
+    if (m_escapeGuard && input()) {
+        input()->uninstallInputEventFilter(m_escapeGuard.get());
+    }
+}
 
 bool SessionFlowEffect::supported()
 {

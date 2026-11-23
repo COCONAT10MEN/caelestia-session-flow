@@ -14,6 +14,7 @@
 namespace KWin
 {
 class GLTexture;
+class EscapeGuard;
 class EffectWindow;
 
 // Paints the lock screen's background ("curtain") whenever the screen is locked
@@ -61,6 +62,9 @@ private:
     std::chrono::steady_clock::time_point m_unlockStart;
     EffectWindowDeletedRef m_lockGhost;
     EffectWindow *m_lockGhostWindow = nullptr;
+
+    // Stops Esc from reaching KDE's lock screen, which turns the monitor off on Esc.
+    std::unique_ptr<EscapeGuard> m_escapeGuard;
 };
 
 } // namespace KWin
