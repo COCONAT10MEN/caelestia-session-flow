@@ -303,7 +303,10 @@ static constexpr auto s_ghostDuration = 420ms;
 static constexpr auto s_unlockHold = 80ms;
 // With the shell's intro, the app windows grow in together with the frame, after the
 // desktop's icons and widgets have started popping in.
-static constexpr auto s_windowsHoldShellIntro = 240ms;
+static constexpr auto s_windowsHoldShellIntro = 300ms;
+// The lock screen's last frame is only the wallpaper by then (the card has gone), so with
+// the shell's intro it clears quickly and lets the desktop's own animation be seen.
+static constexpr auto s_ghostDurationShellIntro = 240ms;
 
 static qreal easeOutExpo(qreal t)
 {
@@ -322,6 +325,7 @@ void SessionFlowEffect::startUnlock()
     m_lastUnlockFrame = {};
     m_shellIntro = QFileInfo::exists(shellStateFile("shell-intro"));
     m_windowsHold = m_shellIntro ? std::chrono::duration_cast<std::chrono::milliseconds>(s_windowsHoldShellIntro) : std::chrono::duration_cast<std::chrono::milliseconds>(s_unlockHold);
+    m_ghostDuration = m_shellIntro ? std::chrono::duration_cast<std::chrono::milliseconds>(s_ghostDurationShellIntro) : std::chrono::duration_cast<std::chrono::milliseconds>(s_ghostDuration);
     qWarning("caelestia-session-flow: unlock animation (lock window kept: %s, shell intro: %s)", m_lockGhostWindow ? "yes" : "no", m_shellIntro ? "yes" : "no");
     effects->addRepaintFull();
 }
@@ -346,7 +350,7 @@ bool SessionFlowEffect::paintWindow(const RenderTarget &renderTarget, const Rend
         const auto elapsed = std::chrono::steady_clock::now() - m_unlockStart - s_unlockHold;
         if (w == m_lockGhostWindow) {
             // The lock screen fades away on top...
-            const qreal g = std::clamp<qreal>(std::chrono::duration<qreal>(elapsed) / s_ghostDuration, 0.0, 1.0);
+            const qreal g = std::clamp<qreal>(std::chrono::duration<qreal>(elapsed) / m_ghostDuration, 0.0, 1.0);
             data.multiplyOpacity(1.0 - g * g);
         } else if (!w->isDesktop() && !w->isLockScreen() && !(m_shellIntro && w->isDock())) {
             // ...while windows and panels grow in from the middle of their screen.
@@ -450,7 +454,7 @@ void SessionFlowEffect::postPaintScreen()
         }
         m_lastUnlockFrame = now;
     }
-    if (m_unlocking && unlockProgress() >= 1.0 && std::chrono::steady_clock::now() - m_unlockStart >= s_ghostDuration + s_unlockHold) {
+    if (m_unlocking && unlockProgress() >= 1.0 && std::chrono::steady_clock::now() - m_unlockStart >= m_ghostDuration + s_unlockHold) {
         m_unlocking = false;
         m_lockGhost = EffectWindowDeletedRef();
         m_lockGhostWindow = nullptr;
