@@ -68,10 +68,22 @@ Item {
     property bool bootGateOpen: false
     onWallReadyChanged: maybeOpenBoot()
     onBootGateOpenChanged: maybeOpenBoot()
+    property bool desktopReady: false
+    onDesktopReadyChanged: maybeOpenBoot()
     function maybeOpenBoot(): void {
-        if (ui.phase === "boot" && ui.bootGateOpen && ui.wallReady && !bootIn.running && ui.logoGone === 0)
+        if (ui.phase === "boot" && ui.bootGateOpen && ui.wallReady && ui.desktopReady && !bootIn.running && ui.logoGone === 0)
             bootIn.start();
     }
+    // The Caelestia plugin touches desktop-ready once the shell has loaded. Wait for it
+    // (inotifywait, no polling), at most 25 s.
+    P5.DataSource {
+        id: desktopWatch
+        engine: "executable"
+        connectedSources: ui.bootMode && !ui.testMode ? ["sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\"; f=\"$d/desktop-ready\"; [ -e \"$f\" ] || timeout 25 inotifywait -qq -e create,attrib,moved_to --include desktop-ready \"$d\" || true; echo ok'"] : []
+        onNewData: source => { disconnectSource(source); ui.desktopReady = true; }
+    }
+    onTestModeChanged: if (testMode) desktopReady = true
+    Component.onCompleted: if (testMode) desktopReady = true
     Timer { id: bootGate; interval: 450; onTriggered: ui.bootGateOpen = true }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
 

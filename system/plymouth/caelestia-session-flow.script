@@ -22,7 +22,7 @@ sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 290 * scale);
 # then blanks for a moment while it switches mode. Wait for that (2.6 s after the splash
 # starts, going by Plymouth's boot clock), then play the intro on a screen that is on.
 # sddm.service waits for the intro to finish before taking over.
-start = 2.5;
+start = 3.6;
 boot = Plymouth.GetMode() == "boot";
 
 # Smooth clock: advance a little every refresh, at a rate measured from Plymouth's boot

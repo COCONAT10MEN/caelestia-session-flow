@@ -51,7 +51,7 @@ def wallet_open(env):
     # kwalletd6 is only a compatibility layer; the wallet itself is ksecretd's Secret
     # Service collection, and that tells us whether it is unlocked.
     return dbus(env, "org.freedesktop.secrets", "/org/freedesktop/secrets/collection/kdewallet",
-                "org.freedesktop.Secret.Collection.Locked") == "false"
+                "org.freedesktop.DBus.Properties.Get", "org.freedesktop.Secret.Collection", "Locked") == "false"
 
 
 def restart_with_key(key, env, uid):
@@ -152,22 +152,29 @@ def main():
             salt = f.read(KEYSIZE)
     except OSError:
         return 0  # no classic wallet here, nothing to open
-    if len(salt) != KEYSIZE or wallet_open(env):
+    if len(salt) != KEYSIZE:
         return 0
 
-    key = bytearray(hashlib.pbkdf2_hmac("sha512", bytes(password), salt, ITERATIONS, KEYSIZE))
-    for i in range(len(password)):
-        password[i] = 0
-
-    # Don't hold up the unlock: finish in the background.
+    # Don't hold up the unlock at all: everything else happens in the background, at low
+    # priority, and the wallet service is only restarted once the unlock animation is over.
     if os.fork() != 0:
         return 0
     os.setsid()
     if os.fork() != 0:
         os._exit(0)
     try:
+        os.nice(10)
+        if wallet_open(env):
+            return
+        key = bytearray(hashlib.pbkdf2_hmac("sha512", bytes(password), salt, ITERATIONS, KEYSIZE))
+        for i in range(len(password)):
+            password[i] = 0
+        if not os.environ.get("CSF_KWALLET_TEST"):
+            time.sleep(2.0)
         restart_with_key(key, env, uid)
     finally:
+        for i in range(len(password)):
+            password[i] = 0
         os._exit(0)
 
 
