@@ -47,6 +47,7 @@ Item {
     property string avatar: (typeof kscreenlocker_userImage !== "undefined" && kscreenlocker_userImage && kscreenlocker_userImage.toString().length > 0)
         ? kscreenlocker_userImage.toString()
         : (userName ? "file:///home/" + userName + "/.face.icon" : "")
+    property string loginName: ""
     property string sessionName: "Plasma (Wayland)"
     property string wallpaperPath: ""
     readonly property bool wallpaperIsVideo: /\.(mp4|m4v|webm|mkv|mov|avi)$/i.test(wallpaperPath)
@@ -98,12 +99,13 @@ Item {
     P5.DataSource {
         id: loader
         engine: "executable"
-        property int pending: 4
+        property int pending: 5
         function done() { if (--pending <= 0) ui.dataReady = true; }
         connectedSources: [
             "cat ~/.local/state/caelestia/scheme.json 2>/dev/null",
             "cat ~/.config/caelestia/shell.json 2>/dev/null",
             "readlink -f ~/.local/state/caelestia/wallpaper/current 2>/dev/null",
+            "id -un",
             // Boot or a normal lock? The first lock of a session (within a few seconds of
             // its runtime dir appearing) picks up the boot splash.
             "sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; m=\"$d/booted\"; if [ -e \"$m\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$m\") )) -gt 20 ]; then echo lock; else mkdir -p \"$d\"; [ -e \"$m\" ] || touch \"$m\"; echo boot; fi'"
@@ -135,6 +137,9 @@ Item {
                     if (svc.clockFormat === "TwelveHour") ui.use12h = true;
                     else if (svc.clockFormat === "TwentyFourHour") ui.use12h = false;
                     else if (typeof svc.useTwelveHourClock === "boolean") ui.use12h = svc.useTwelveHourClock;
+                } else if (source === "id -un" && out) {
+                    // Login name, as the SDDM theme shows it (the locker gives the display name).
+                    ui.loginName = out;
                 } else if (source.indexOf("readlink") >= 0) {
                     ui.wallpaperPath = out;
                 } else if (source.indexOf("booted") >= 0) {
@@ -363,7 +368,7 @@ Item {
                 order: 2
                 Row {
                     spacing: 12
-                    Text { text: ui.userName; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cPrimary }
+                    Text { text: ui.loginName || ui.userName; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cPrimary }
                     Text { text: "|"; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cSecondary }
                     Text { text: ui.sessionName; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cPrimary }
                 }
@@ -688,8 +693,21 @@ Item {
     focus: true
     // Any key opens the card (and is not typed into the password). Meta alone is left
     // out: it is what locked the screen a moment ago (Meta+L).
-    Keys.onPressed: event => {
-        if (ui.phase !== "idle" || event.isAutoRepeat || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R)
+    Keys.onPressed: event => ui.handleKey(event)
+    // Also called by LockScreen.qml: the locker sometimes leaves keyboard focus on the
+    // Loader around us, so keys arrive there instead of here.
+    function handleKey(event): void {
+        if (ui.phase === "card") {
+            if (!passwordInput.activeFocus) {
+                passwordInput.forceActiveFocus();
+                if (event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32 && passwordInput.enabled) {
+                    passwordInput.insert(passwordInput.length, event.text);
+                    event.accepted = true;
+                }
+            }
+            return;
+        }
+        if (ui.phase !== "idle" || event.isAutoRepeat || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R || event.key === Qt.Key_Escape)
             return;
         ui.toCard();
         event.accepted = true;

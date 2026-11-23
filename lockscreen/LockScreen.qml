@@ -41,6 +41,17 @@ Item {
         anchors.fill: parent
         focus: true
         source: Qt.resolvedUrl("session-flow/SessionFlowLock.qml")
+        // The locker can leave focus here instead of on the lock screen inside.
+        Keys.onPressed: event => {
+            if (item && typeof item.handleKey === "function")
+                item.handleKey(event);
+        }
+    }
+
+    focus: true
+    Keys.onPressed: event => {
+        if (flow.item && typeof flow.item.handleKey === "function")
+            flow.item.handleKey(event);
     }
 
     Loader {
