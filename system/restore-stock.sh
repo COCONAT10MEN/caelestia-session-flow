@@ -9,6 +9,10 @@ set -u
 [ "$(id -u)" = 0 ] || { echo "Run this with sudo." >&2; exit 1; }
 
 rm -f /etc/sddm.conf.d/zz-caelestia-session-flow.conf
+if grep -q "Caelestia Session Flow" /etc/pam.d/kde 2>/dev/null; then
+    rm -f /etc/pam.d/kde
+    echo "- lock screen password check: back to KDE's own (/usr/lib/pam.d/kde)"
+fi
 echo "- automatic login and SDDM settings: back to yours"
 
 if [ -f /etc/systemd/system/sddm.service.d/caelestia-session-flow.conf ]; then

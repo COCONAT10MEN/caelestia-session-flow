@@ -13,6 +13,8 @@
 #   - The boot splash stays on screen until KDE draws (no black gap in between).
 #   - Caelestia boot splash (Plymouth), in your colours.
 #   - The kernel starts your monitor at its desktop refresh rate (no blink later).
+#   - KDE Wallet opens when you unlock (with automatic login there is no password at
+#     login to open it with); same thing logging in normally does.
 #
 # Undo everything:  sudo /usr/lib/caelestia-session-flow/restore-stock.sh
 set -eu
@@ -44,6 +46,13 @@ echo "Installing the 'starts locked' session"
 install -Dm755 "$here/start-locked" /usr/lib/caelestia-session-flow/start-locked
 install -Dm755 "$here/wait-for-splash" /usr/lib/caelestia-session-flow/wait-for-splash
 install -Dm644 "$here/caelestia-session-flow.desktop" /usr/share/caelestia-session-flow/wayland-sessions/caelestia-session-flow.desktop
+
+echo "KDE Wallet: open it with your password when you unlock (lock screen's PAM check)"
+install -Dm755 "$here/kwallet-unlock" /usr/lib/caelestia-session-flow/kwallet-unlock
+if [ -e /etc/pam.d/kde ] && ! grep -q "Caelestia Session Flow" /etc/pam.d/kde; then
+    cp -a /etc/pam.d/kde "$state/backup-$stamp/pam.d-kde"
+fi
+install -Dm644 "$here/pam-kde" /etc/pam.d/kde
 
 echo "SDDM: automatic login, Wayland with KWin"
 tmp="$(mktemp)"
