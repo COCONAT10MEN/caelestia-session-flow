@@ -199,13 +199,14 @@ Item {
                     }
                 }
             }
+            // The KDE badge: snappier than Caelestia's original (it lagged behind the rest).
             SequentialAnimation {
-                PauseAnimation { duration: 1900 }
+                PauseAnimation { duration: 1350 }
                 ParallelAnimation {
-                    NumberAnimation { target: root; property: "badgeOpacity"; from: 0; to: 1; duration: 600; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: root; property: "badgeOpacity"; from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
                     SequentialAnimation {
-                        NumberAnimation { target: root; property: "badgeScale"; from: 0; to: 1.08; duration: 400; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: root; property: "badgeScale"; from: 1.08; to: 1; duration: 200; easing.type: Easing.InOutQuad }
+                        NumberAnimation { target: root; property: "badgeScale"; from: 0; to: 1.1; duration: 240; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: root; property: "badgeScale"; from: 1.1; to: 1; duration: 170; easing.type: Easing.InOutQuad }
                     }
                 }
             }

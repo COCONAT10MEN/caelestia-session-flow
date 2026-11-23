@@ -92,7 +92,7 @@ Item {
         // setup work; start moving only after that.
         PauseAnimation { duration: 600 }
         ScriptAction { script: logo.play = true }
-        PauseAnimation { duration: 2750 }
+        PauseAnimation { duration: 2150 }
         ScriptAction { script: ui.bootGateOpen = true }
     }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
@@ -324,7 +324,7 @@ Item {
         // ---- Password card ----
         Item {
             id: card
-            x: 685; y: 115; width: 550; height: 850
+            x: 685; y: 140; width: 550; height: 800
             opacity: Math.min(1, ui.cardP * 2) * (1 - ui.exitP)
             scale: (0.86 + 0.14 * ui.cardP) * (1 - 0.06 * ui.exitP)
             visible: ui.cardP > 0
@@ -369,7 +369,7 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 318
+                y: 316
                 go: ui.morph > 0.55
                 order: 1
                 popScale: 0.4
@@ -385,24 +385,11 @@ Item {
             }
 
             CardBit {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 544
-                go: ui.morph > 0.55
-                order: 2
-                Row {
-                    spacing: 12
-                    Text { text: ui.loginName || ui.userName; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cPrimary }
-                    Text { text: "|"; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cSecondary }
-                    Text { text: ui.sessionName; font.family: ui.cardSans; font.pixelSize: 22; color: ui.cPrimary }
-                }
-            }
-
-            CardBit {
                 id: passwordBit
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 616
+                y: 572
                 go: ui.morph > 0.55
-                order: 3
+                order: 2
 
                 // Same behaviour as the Minimalist V2 theme's password field: it widens
                 // while you type, each character pops in as a random Material shape and
@@ -550,43 +537,52 @@ Item {
                 }
             }
 
+            // Power: sleep, restart, shut down in one rounded Material pill (one group, not
+            // three loose circles); each button lights up as a circle on hover.
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 702
+                y: 660
                 go: ui.morph > 0.55
-                order: 4
-                Row {
-                    spacing: 20
-                    Repeater {
-                        model: [["power_settings_new", "shutdown"], ["restart_alt", "reboot"]]
-                        Rectangle {
-                            id: pwr
-                            required property var modelData
-                            width: 70; height: 70; radius: 35
-                            color: pwrMouse.containsMouse ? Qt.alpha(ui.cPrimary, 0.25) : Qt.rgba(ui.cSurface.r, ui.cSurface.g, ui.cSurface.b, 0.85)
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Text { anchors.centerIn: parent; text: pwr.modelData[0]; font.family: ui.icons; font.pixelSize: 30; color: ui.cOnSurface }
-                            MouseArea {
-                                id: pwrMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ui.power(pwr.modelData[1])
+                order: 3
+                Rectangle {
+                    width: powerRow.width + 12; height: 64; radius: 32
+                    color: Qt.rgba(ui.cSurface.r, ui.cSurface.g, ui.cSurface.b, 0.85)
+                    Row {
+                        id: powerRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Repeater {
+                            model: [["bedtime", "sleep"], ["restart_alt", "reboot"], ["power_settings_new", "shutdown"]]
+                            Item {
+                                id: pwr
+                                required property var modelData
+                                width: 56; height: 56
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: width / 2
+                                    color: Qt.alpha(ui.cPrimary, pwrMouse.pressed ? 0.32 : 0.22)
+                                    opacity: pwrMouse.containsMouse ? 1 : 0
+                                    scale: pwrMouse.containsMouse ? 1 : 0.7
+                                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                                    Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.42, 1.67, 0.21, 0.9, 1, 1] } }
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: pwr.modelData[0]
+                                    font.family: ui.icons; font.pixelSize: 26
+                                    color: pwrMouse.containsMouse ? ui.cPrimary : ui.cOnSurface
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                }
+                                MouseArea {
+                                    id: pwrMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ui.power(pwr.modelData[1])
+                                }
                             }
                         }
                     }
-                }
-            }
-
-            CardBit {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 798
-                go: ui.morph > 0.55
-                order: 5
-                Row {
-                    spacing: 4
-                    Text { text: "touch_app"; font.family: ui.icons; font.pixelSize: 15; color: ui.cOnSurfaceVariant }
-                    Text { text: "Click to switch User and Session"; font.family: ui.cardSans; font.pixelSize: 13; color: ui.cOnSurfaceVariant }
                 }
             }
         }
@@ -771,7 +767,8 @@ Item {
     function power(what: string): void {
         if (ui.testMode) { console.warn("power:", what); return; }
         // Same calls Caelestia's lock screen makes (ConfirmationMode.Skip = 0).
-        if (what === "shutdown") sessionManagement.requestShutdown(0);
+        if (what === "sleep") sessionManagement.suspend();
+        else if (what === "shutdown") sessionManagement.requestShutdown(0);
         else if (what === "reboot") sessionManagement.requestReboot(0);
     }
 
