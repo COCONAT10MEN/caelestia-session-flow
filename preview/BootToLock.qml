@@ -207,12 +207,12 @@ Item {
                 }
             }
 
-            // Layout reference for Caelestia's wide clock (never drawn).
-            ClockWide {
+            // Layout reference for Caelestia's compact clock (never drawn).
+            ClockCompact {
                 id: cardRef
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 64
-                s: 0.92
+                y: 50
+                s: 1.3
                 opacity: 0
                 clockFont: root.clockFont
                 sansFont: root.caeSans
@@ -220,12 +220,12 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 243
-                go: root.cardP > 0.02
+                y: 266
+                go: root.morph > 0.55
                 order: 1
                 popScale: 0.4
                 Item {
-                    width: 236; height: 236
+                    width: 208; height: 208
                     Image { id: face; anchors.fill: parent; source: root.avatar; fillMode: Image.PreserveAspectCrop; visible: false; layer.enabled: true }
                     Rectangle { id: faceMask; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true }
                     MultiEffect { anchors.fill: parent; source: face; maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
@@ -234,8 +234,8 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 500
-                go: root.cardP > 0.02
+                y: 494
+                go: root.morph > 0.55
                 order: 2
                 Row {
                     spacing: 12
@@ -247,8 +247,8 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 561
-                go: root.cardP > 0.02
+                y: 550
+                go: root.morph > 0.55
                 order: 3
                 Rectangle {
                     width: 300; height: 48; radius: 24
@@ -284,8 +284,8 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 639
-                go: root.cardP > 0.02
+                y: 624
+                go: root.morph > 0.55
                 order: 4
                 Row {
                     spacing: 20
@@ -304,7 +304,7 @@ Item {
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 788
-                go: root.cardP > 0.02
+                go: root.morph > 0.55
                 order: 5
                 Row {
                     spacing: 4
@@ -315,43 +315,42 @@ Item {
         }
 
         // ---- The one clock: Caelestia's stacked clock, carried into the card
-        //      where it unfolds into Caelestia's wide clock ----
+        //      where it becomes Caelestia's compact clock ----
         Item {
             id: clock
             anchors.fill: parent
 
-            // Centres of each piece in both layouts.
-            property point aH; property point aM; property point aAm; property point aPill
-            property point bH; property point bM; property point bAm; property point bColon
-            property point bDiv; property point bMonth; property point bDay; property point bWeek
-            property real bDivH: 0
+            // Rects of each piece in both layouts (stage coordinates).
+            property rect aH; property rect aM; property rect aAm; property rect aPill
+            property rect bH; property rect bM; property rect bAm; property rect bColon; property rect bPill
 
-            function centreIn(it) { return it.mapToItem(stage, it.width / 2, it.height / 2); }
-            function centreInCard(it) {
-                const q = it.mapToItem(card, it.width / 2, it.height / 2);
-                return Qt.point(card.x + q.x, card.y + q.y);
+            function rectIn(it) {
+                const q = it.mapToItem(stage, 0, 0);
+                return Qt.rect(q.x, q.y, it.width, it.height);
             }
+            function rectInCard(it) {
+                const q = it.mapToItem(card, 0, 0);
+                return Qt.rect(card.x + q.x, card.y + q.y, it.width, it.height);
+            }
+            function cx(r) { return r.x + r.width / 2; }
+            function cy(r) { return r.y + r.height / 2; }
             function measure(): void {
-                aH = centreIn(idleRef.hoursItem);
-                aM = centreIn(idleRef.minutesItem);
-                aAm = centreIn(idleRef.ampmItem);
-                aPill = centreIn(idleRef.pillItem);
-                bH = centreInCard(cardRef.hoursItem);
-                bM = centreInCard(cardRef.minutesItem);
-                bAm = centreInCard(cardRef.ampmItem);
-                bColon = centreInCard(cardRef.colonItem);
-                bDiv = centreInCard(cardRef.dividerItem);
-                bDivH = cardRef.dividerItem.height;
-                bMonth = centreInCard(cardRef.monthItem);
-                bDay = centreInCard(cardRef.dayItem);
-                bWeek = centreInCard(cardRef.weekdayItem);
+                aH = rectIn(idleRef.hoursItem);
+                aM = rectIn(idleRef.minutesItem);
+                aAm = rectIn(idleRef.ampmItem);
+                aPill = rectIn(idleRef.pillItem);
+                bH = rectInCard(cardRef.hoursItem);
+                bM = rectInCard(cardRef.minutesItem);
+                bAm = rectInCard(cardRef.ampmItem);
+                bColon = rectInCard(cardRef.colonItem);
+                bPill = rectInCard(cardRef.pillItem);
             }
             Component.onCompleted: Qt.callLater(measure)
 
             readonly property real bigPx: idleRef.hoursItem.font.pixelSize
-            readonly property real wideDigitPx: cardRef.hoursItem.font.pixelSize
+            readonly property real cardDigitPx: cardRef.hoursItem.font.pixelSize
             readonly property real bigAmPx: idleRef.ampmItem.font.pixelSize
-            readonly property real wideAmPx: cardRef.ampmItem.font.pixelSize
+            readonly property real cardAmPx: cardRef.ampmItem.font.pixelSize
 
             // Caelestia's desktop clock shadow (enabled, opacity 0.7, blur 0.4).
             layer.enabled: true
@@ -367,9 +366,9 @@ Item {
                 fontFamily: root.clockFont
                 size: clock.bigPx
                 weight: Math.round(root.lerp(Font.Black, Font.Bold, root.morph))
-                cx: root.lerp(clock.aH.x, clock.bH.x, root.morph)
-                cy: root.lerp(clock.aH.y, clock.bH.y, root.morph)
-                s: root.lerp(1, clock.wideDigitPx / clock.bigPx, root.morph)
+                cx: root.lerp(clock.cx(clock.aH), clock.cx(clock.bH), root.morph)
+                cy: root.lerp(clock.cy(clock.aH), clock.cy(clock.bH), root.morph)
+                s: root.lerp(1, clock.cardDigitPx / clock.bigPx, root.morph)
             }
             ClockPart {
                 id: minutes
@@ -378,10 +377,11 @@ Item {
                 fontFamily: root.clockFont
                 size: clock.bigPx
                 weight: Math.round(root.lerp(Font.Black, Font.Bold, root.morph))
-                cx: root.lerp(clock.aM.x, clock.bM.x, root.morph)
-                cy: root.lerp(clock.aM.y, clock.bM.y, root.morph)
-                s: root.lerp(1, clock.wideDigitPx / clock.bigPx, root.morph)
+                cx: root.lerp(clock.cx(clock.aM), clock.cx(clock.bM), root.morph)
+                cy: root.lerp(clock.cy(clock.aM), clock.cy(clock.bM), root.morph)
+                s: root.lerp(1, clock.cardDigitPx / clock.bigPx, root.morph)
             }
+            // AM: Caelestia uses bold under the stacked clock and medium in the compact one.
             ClockPart {
                 id: ampm
                 text: "AM"
@@ -389,75 +389,79 @@ Item {
                 fontFamily: root.caeSans
                 size: clock.bigAmPx
                 stagger: 30
-                opacity: 0.8 + 0.2 * root.morph
+                opacity: 0.8 * (1 - root.morph)
                 weight: Font.Bold
-                cx: root.lerp(clock.aAm.x, clock.bAm.x, root.morph)
-                cy: root.lerp(clock.aAm.y, clock.bAm.y, root.morph)
-                s: root.lerp(1, clock.wideAmPx / clock.bigAmPx, root.morph)
+                cx: root.lerp(clock.cx(clock.aAm), clock.cx(clock.bAm), root.morph)
+                cy: root.lerp(clock.cy(clock.aAm), clock.cy(clock.bAm), root.morph)
+                s: root.lerp(1, clock.cardAmPx / clock.bigAmPx, root.morph)
+            }
+            ClockPart {
+                id: ampmCard
+                text: "AM"
+                colour: root.cSecondary
+                fontFamily: root.caeSans
+                size: clock.cardAmPx
+                opacity: 0.85 * root.morph
+                weight: Font.Medium
+                cx: root.lerp(clock.cx(clock.aAm), clock.cx(clock.bAm), root.morph)
+                cy: root.lerp(clock.cy(clock.aAm), clock.cy(clock.bAm), root.morph)
+                s: root.lerp(clock.bigAmPx / clock.cardAmPx, 1, root.morph)
             }
 
-            // Stacked clock's date pill; slides toward the date column and folds away.
-            Rectangle {
-                id: pill
-                width: idleRef.pillItem.width
-                height: idleRef.pillItem.height
-                x: root.lerp(clock.aPill.x, clock.bDay.x, root.morph) - width / 2
-                y: root.lerp(clock.aPill.y, clock.bDay.y, root.morph) - height / 2
-                radius: height / 2
-                color: Qt.alpha(root.cPrimary, 0.14)
-                border.width: 1
-                border.color: Qt.alpha(root.cPrimary, 0.25)
-                opacity: root.pillP * Math.max(0, 1 - root.morph * 2.2)
-                scale: (0.7 + 0.3 * root.pillP) * (1 - 0.5 * root.morph)
-                Text {
-                    anchors.centerIn: parent
-                    text: "MON, NOV 23"
-                    font.family: root.caeSans
-                    font.pixelSize: 14 * 2.0 * 96 / 72
-                    font.letterSpacing: 2
-                    font.weight: Font.Bold
-                    color: root.cPrimary
-                }
-            }
-
-            // Wide clock's colon, divider and date column, unfolding in the card.
+            // Colon pops in between hours and minutes in the card.
             Text {
-                x: clock.bColon.x - width / 2
-                y: clock.bColon.y - height / 2
+                x: clock.bColon.x
+                y: clock.bColon.y
+                width: clock.bColon.width
+                height: clock.bColon.height
                 text: ":"
                 font.family: root.clockFont
-                font.pixelSize: clock.wideDigitPx
+                font.pixelSize: clock.cardDigitPx
                 color: root.cTertiary
                 opacity: 0.8 * Math.min(1, root.wideP * 1.5)
                 scale: 0.3 + 0.7 * root.wideP
             }
+
+            // The date pill: the stacked clock's pill moves and stretches into
+            // the compact clock's pill, swapping its text on the way.
             Rectangle {
-                x: clock.bDiv.x - width / 2
-                y: clock.bDiv.y - height / 2
-                width: 4 * 0.92
-                height: clock.bDivH * root.wideP
-                radius: width / 2
-                color: root.cPrimary
-                opacity: 0.7 * Math.min(1, root.wideP * 2)
-            }
-            FlowText {
-                id: wMonth
-                x: clock.bMonth.x - width / 2; y: clock.bMonth.y - height / 2
-                text: "NOVEMBER"; colour: root.cSecondary; stagger: 22; rise: 10
-                font.family: root.caeSans; font.pixelSize: 16 * 0.92 * 96 / 72; font.letterSpacing: 4; font.weight: Font.Bold
-            }
-            FlowText {
-                id: wDay
-                x: clock.bDay.x - width / 2; y: clock.bDay.y - height / 2
-                text: "23"; colour: root.cPrimary; stagger: 40; rise: 14
-                font.family: root.caeSans; font.pixelSize: 28 * 0.92 * 96 / 72; font.letterSpacing: 2; font.weight: Font.Medium
-            }
-            FlowText {
-                id: wWeek
-                x: clock.bWeek.x - width / 2; y: clock.bWeek.y - height / 2
-                text: "Monday"; colour: root.cSecondary; stagger: 24; rise: 10
-                opacity: 0.9
-                font.family: root.caeSans; font.pixelSize: 16 * 0.92 * 96 / 72; font.letterSpacing: 2
+                id: pill
+                readonly property real t: root.morph
+                x: root.lerp(clock.aPill.x, clock.bPill.x, t)
+                y: root.lerp(clock.aPill.y, clock.bPill.y, t)
+                width: root.lerp(clock.aPill.width, clock.bPill.width, t)
+                height: root.lerp(clock.aPill.height, clock.bPill.height, t)
+                radius: height / 2
+                color: Qt.tint(Qt.alpha(root.cPrimary, 0.14), Qt.alpha(root.cSecondary, 0.12 * t))
+                border.width: 1
+                border.color: Qt.alpha(root.lerp(0, 1, t) > 0.5 ? root.cSecondary : root.cPrimary, root.lerp(0.25, 0.22, t))
+                opacity: root.pillP
+                scale: 0.7 + 0.3 * root.pillP
+
+                FlowText {
+                    id: pillOld
+                    anchors.centerIn: parent
+                    text: "MON, NOV 23"
+                    colour: root.cPrimary
+                    stagger: 18
+                    rise: 12
+                    font.family: root.caeSans
+                    font.pixelSize: 14 * 2.0 * 96 / 72 * (1 - 0.35 * pill.t)
+                    font.letterSpacing: 2
+                    font.weight: Font.Bold
+                }
+                FlowText {
+                    id: pillNew
+                    anchors.centerIn: parent
+                    text: "Monday, November 23"
+                    colour: root.cSecondary
+                    stagger: 16
+                    rise: 12
+                    font.family: root.caeSans
+                    font.pixelSize: 14 * 1.3 * 96 / 72
+                    font.letterSpacing: 1
+                    font.weight: Font.Medium
+                }
             }
         }
     }
@@ -494,7 +498,10 @@ Item {
                 PauseAnimation { duration: 140 }
                 ScriptAction { script: ampm.shown = true }
                 PauseAnimation { duration: 60 }
-                NumberAnimation { target: root; property: "pillP"; from: 0; to: 1; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+                ParallelAnimation {
+                    NumberAnimation { target: root; property: "pillP"; from: 0; to: 1; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+                    ScriptAction { script: pillOld.shown = true }
+                }
                 PauseAnimation { duration: 150 }
                 NumberAnimation { target: prompt; property: "p"; from: 0; to: 1; duration: 450; easing.type: Easing.OutCubic }
             }
@@ -507,6 +514,8 @@ Item {
         ScriptAction { script: clock.measure() }
         ParallelAnimation {
             NumberAnimation { target: prompt; property: "p"; to: 0; duration: 200; easing.type: Easing.InCubic }
+            ScriptAction { script: pillOld.shown = false }
+            ScriptAction { script: ampmCard.shown = true }
             NumberAnimation { target: root; property: "bgBlur"; from: 0; to: 0.5; duration: 450; easing.type: Easing.OutCubic }
             NumberAnimation { target: root; property: "morph"; from: 0; to: 1; duration: 800; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
             NumberAnimation { target: root; property: "cardP"; from: 0; to: 1; duration: 600; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
@@ -514,14 +523,7 @@ Item {
                 PauseAnimation { duration: 420 }
                 ParallelAnimation {
                     NumberAnimation { target: root; property: "wideP"; from: 0; to: 1; duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
-                    SequentialAnimation {
-                        PauseAnimation { duration: 80 }
-                        ScriptAction { script: wMonth.shown = true }
-                        PauseAnimation { duration: 70 }
-                        ScriptAction { script: wDay.shown = true }
-                        PauseAnimation { duration: 70 }
-                        ScriptAction { script: wWeek.shown = true }
-                    }
+                    ScriptAction { script: pillNew.shown = true }
                 }
             }
         }
