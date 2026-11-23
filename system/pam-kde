@@ -1,0 +1,12 @@
+#%PAM-1.0
+# Written by Caelestia Session Flow from KDE's /usr/lib/pam.d/kde (the lock screen's
+# password check). Delete this file to go back to KDE's own.
+#
+# Same as KDE's, plus one line: once the password has been accepted, open KDE Wallet
+# with it, like logging in does. A wrong password ends the check before that line.
+auth       [success=ok new_authtok_reqd=ok ignore=ignore default=die]  substack  system-local-login
+auth       optional    pam_exec.so quiet expose_authtok /usr/lib/caelestia-session-flow/kwallet-unlock
+
+account    include     system-local-login
+password   include     system-local-login
+session    include     system-local-login

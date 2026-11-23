@@ -1,0 +1,175 @@
+#!/usr/bin/python3 -I
+# Caelestia Session Flow: opens KDE Wallet when you unlock the lock screen.
+#
+# With automatic login there is no password at login, so KDE Wallet stays closed and
+# asks for it. This does what logging in normally does (kwallet-pam): run from the lock
+# screen's password check (pam_exec, only after the password was accepted), it turns the
+# password into the wallet key (PBKDF2-SHA512 with the wallet's own salt, the same as
+# kwallet-pam) and starts the wallet service with it. The password comes in on stdin and
+# is never written anywhere; the key goes to the wallet service through a pipe.
+#
+# Does nothing when the wallet is already open, so it only matters for the first unlock.
+import hashlib
+import os
+import pwd
+import socket
+import subprocess
+import sys
+import time
+
+KEYSIZE = 56
+ITERATIONS = 50000
+KSECRETD = "/usr/bin/ksecretd"
+
+
+def session_env(uid):
+    """The user's session environment (pam_exec only gives us PAM's)."""
+    runtime = f"/run/user/{uid}"
+    env = {"XDG_RUNTIME_DIR": runtime, "DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime}/bus"}
+    if os.environ.get("CSF_KWALLET_TEST"):
+        return dict(os.environ)
+    try:
+        out = subprocess.run(["systemctl", "--user", "show-environment"], env=env,
+                             capture_output=True, text=True, timeout=3).stdout
+        for line in out.splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                env[k] = v
+    except Exception:
+        pass
+    return env
+
+
+def dbus(env, *args):
+    try:
+        return subprocess.run(["qdbus6", *args], env=env, capture_output=True, text=True, timeout=3).stdout.strip()
+    except Exception:
+        return ""
+
+
+def wallet_open(env):
+    # kwalletd6 is only a compatibility layer; the wallet itself is ksecretd's Secret
+    # Service collection, and that tells us whether it is unlocked.
+    return dbus(env, "org.freedesktop.secrets", "/org/freedesktop/secrets/collection/kdewallet",
+                "org.freedesktop.Secret.Collection.Locked") == "false"
+
+
+def restart_with_key(key, env, uid):
+    """Restart ksecretd the way kwallet-pam starts it at login: --pam-login <pipe> <socket>."""
+    # Stop the running one (it has the wallet closed); only one may own its D-Bus names.
+    test_data = os.environ.get("XDG_DATA_HOME", "") if os.environ.get("CSF_KWALLET_TEST") else ""
+    if not test_data:
+        subprocess.run(["pkill", "-x", "-U", str(uid), "ksecretd"], capture_output=True)
+    else:
+        # Test runs only stop the test's own wallet service.
+        for pid in subprocess.run(["pgrep", "-x", "ksecretd"], capture_output=True, text=True).stdout.split():
+            try:
+                with open(f"/proc/{pid}/environ", "rb") as f:
+                    if f"XDG_DATA_HOME={test_data}".encode() in f.read().split(b"\0"):
+                        os.kill(int(pid), 15)
+            except OSError:
+                pass
+    for _ in range(40):
+        if not dbus(env, "org.kde.ksecretd"):
+            break
+        time.sleep(0.05)
+
+    rundir = os.path.join(env.get("XDG_RUNTIME_DIR", f"/run/user/{uid}"), "caelestia-session-flow")
+    os.makedirs(rundir, mode=0o700, exist_ok=True)
+    sock_path = os.path.join(rundir, "kwallet.socket")
+    try:
+        os.unlink(sock_path)
+    except FileNotFoundError:
+        pass
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(sock_path)
+    os.chmod(sock_path, 0o600)
+    server.listen(1)
+
+    r, w = os.pipe()
+    child_env = dict(env)
+    child_env["PAM_KWALLET5_LOGIN"] = sock_path
+    subprocess.Popen([KSECRETD, "--pam-login", str(r), str(server.fileno())],
+                     pass_fds=(r, server.fileno()), env=child_env, start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=open(os.path.join(test_data, "ksecretd.log"), "ab") if test_data else subprocess.DEVNULL)
+    os.close(r)
+    server.close()
+    try:
+        os.write(w, bytes(key))
+    finally:
+        os.close(w)
+        for i in range(len(key)):
+            key[i] = 0
+
+    # Like pam_kwallet_init: hand over the session environment, then hang up.
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    for _ in range(40):
+        try:
+            client.connect(sock_path)
+            break
+        except OSError:
+            time.sleep(0.05)
+    else:
+        return
+    try:
+        client.sendall("".join(f"{k}={v}\n" for k, v in env.items() if "\n" not in v).encode())
+    finally:
+        client.close()
+    time.sleep(0.5)
+    try:
+        os.unlink(sock_path)
+    except FileNotFoundError:
+        pass
+
+
+def main():
+    # Test hook (only the throwaway test PAM service passes --mark): note that we ran.
+    if "--mark" in sys.argv:
+        d = f"/run/user/{os.getuid()}/caelestia-session-flow"
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "kwallet-unlock-ran"), "w") as f:
+            f.write(str(time.time()))
+    # pam_exec: only the "auth" step, and only after the password was accepted
+    # (/etc/pam.d/kde stops before us when it was wrong).
+    if os.environ.get("PAM_TYPE", "auth") != "auth":
+        return 0
+    raw = sys.stdin.buffer.read()
+    if raw.endswith(b"\0"):
+        raw = raw[:-1]
+    if not raw:
+        return 0
+    password = bytearray(raw)
+    del raw
+
+    uid = os.getuid()
+    home = os.environ.get("CSF_KWALLET_HOME") or pwd.getpwuid(uid).pw_dir
+    salt_file = os.path.join(os.environ.get("XDG_DATA_HOME") if os.environ.get("CSF_KWALLET_TEST") and os.environ.get("XDG_DATA_HOME") else os.path.join(home, ".local/share"), "kwalletd/kdewallet.salt")
+    env = session_env(uid)
+
+    try:
+        with open(salt_file, "rb") as f:
+            salt = f.read(KEYSIZE)
+    except OSError:
+        return 0  # no classic wallet here, nothing to open
+    if len(salt) != KEYSIZE or wallet_open(env):
+        return 0
+
+    key = bytearray(hashlib.pbkdf2_hmac("sha512", bytes(password), salt, ITERATIONS, KEYSIZE))
+    for i in range(len(password)):
+        password[i] = 0
+
+    # Don't hold up the unlock: finish in the background.
+    if os.fork() != 0:
+        return 0
+    os.setsid()
+    if os.fork() != 0:
+        os._exit(0)
+    try:
+        restart_with_key(key, env, uid)
+    finally:
+        os._exit(0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
