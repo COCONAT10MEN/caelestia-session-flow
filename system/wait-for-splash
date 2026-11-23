@@ -1,10 +1,10 @@
 #!/bin/sh
 # Caelestia Session Flow: run before SDDM starts. Waits until the boot splash has played
-# its intro (it starts 2.6 s after the splash appears and runs 3 s), so nothing cuts it
+# its intro (it starts 2.5 s after the splash appears and runs 3 s), so nothing cuts it
 # off halfway. Never waits more than 6 s, and not at all if there is no splash.
 start=$(systemctl show plymouth-start.service -p ExecMainStartTimestampMonotonic --value 2>/dev/null)
 [ -n "$start" ] && [ "$start" -gt 0 ] 2>/dev/null || exit 0
-end=$(( start / 1000 + 5800 ))
+end=$(( start / 1000 + 5700 ))
 i=0
 while [ "$i" -lt 60 ]; do
     now=$(awk '{ printf "%d", $1 * 1000 }' /proc/uptime)
