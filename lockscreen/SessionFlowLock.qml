@@ -661,6 +661,14 @@ Item {
 
     SessionManagement {
         id: sessionManagement
+        onAboutToSuspend: passwordInput.text = ""
+    }
+
+    // The locker asks for the password to be dropped when the screen goes away.
+    Connections {
+        target: (typeof root !== "undefined") ? root : null
+        ignoreUnknownSignals: true
+        function onClearPassword() { passwordInput.text = ""; }
     }
 
     // ---- Animations ----
