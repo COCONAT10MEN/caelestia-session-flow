@@ -84,7 +84,19 @@ Item {
     }
     onTestModeChanged: if (testMode) desktopReady = true
     Component.onCompleted: if (testMode) desktopReady = true
-    Timer { id: bootGate; interval: 450; onTriggered: ui.bootGateOpen = true }
+    // Boot intro: same timing as Caelestia's About page logo, then the title writes in.
+    // Opening into the lock screen waits for the intro, the wallpaper and the desktop.
+    SequentialAnimation {
+        id: bootIntro
+        // The KWin effect hands over to us, and the first frames (still black) do one-off
+        // setup work; start moving only after that.
+        PauseAnimation { duration: 600 }
+        ScriptAction { script: logo.play = true }
+        PauseAnimation { duration: 1250 }
+        ScriptAction { script: title.shown = true }
+        PauseAnimation { duration: 1500 }
+        ScriptAction { script: ui.bootGateOpen = true }
+    }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
 
     property real revealR: 0
@@ -263,7 +275,8 @@ Item {
         scale: k
         transformOrigin: Item.TopLeft
 
-        // Boot splash, as Plymouth leaves it.
+        // Boot: Caelestia's logo intro and the title play here (GPU, full refresh rate);
+        // the boot splash before us stays black.
         FlowText {
             id: title
             visible: ui.bootMode
@@ -271,8 +284,6 @@ Item {
             y: 608
             text: "Caelestia KDE"
             colour: ui.cOnSurface
-            startShown: true
-            shown: true
             stagger: 40
             outDuration: 220
             rise: 22
@@ -285,7 +296,6 @@ Item {
         CaelestiaLogo {
             id: logo
             visible: ui.bootMode && ui.logoGone < 1
-            atRest: true
             x: 960 - width / 2
             y: 470 - height / 2
             scale: 2.3 * (1 - ui.logoGone)
@@ -869,7 +879,7 @@ Item {
         clock.measure();
         if (ui.bootMode) {
             ui.phase = "boot";
-            bootGate.start();   // let the KWin effect hand over first
+            bootIntro.start();
         } else {
             ui.phase = "idle";
             ui.revealR = 1500;

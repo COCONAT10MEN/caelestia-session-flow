@@ -149,22 +149,15 @@ void SessionFlowEffect::loadCurtainImage(bool boot)
 
     m_bootImage = false;
     if (boot) {
-        // Rendered by the Caelestia plugin with the same QML the lock screen draws.
-        const QImage frame(QDir::homePath() + QStringLiteral("/.cache/caelestia-session-flow/boot-frame.png"));
-        if (!frame.isNull()) {
-            QImage out(target, QImage::Format_ARGB32_Premultiplied);
-            out.fill(Qt::black);
-            QPainter p(&out);
-            p.setRenderHint(QPainter::SmoothPixmapTransform);
-            const QSize fit = frame.size().scaled(target, Qt::KeepAspectRatio);
-            p.drawImage(QRect(QPoint((target.width() - fit.width()) / 2, (target.height() - fit.height()) / 2), fit), frame);
-            p.end();
-            m_image = out;
-            m_texture.reset();
-            m_bootImage = true;
-            qWarning("caelestia-session-flow: boot curtain (%dx%d)", target.width(), target.height());
-            return;
-        }
+        // Boot: the splash before us is black and the lock screen starts its logo intro
+        // on black, so hold plain black until it is ready.
+        QImage out(target, QImage::Format_ARGB32_Premultiplied);
+        out.fill(Qt::black);
+        m_image = out;
+        m_texture.reset();
+        m_bootImage = true;
+        qWarning("caelestia-session-flow: boot curtain (black, %dx%d)", target.width(), target.height());
+        return;
     }
 
     // The lock screen's first look: the wallpaper with its 30% black dimming.

@@ -44,7 +44,7 @@ install -Dm755 "$here/restore-stock.sh" /usr/lib/caelestia-session-flow/restore-
 
 echo "Installing the 'starts locked' session"
 install -Dm755 "$here/start-locked" /usr/lib/caelestia-session-flow/start-locked
-install -Dm755 "$here/wait-for-splash" /usr/lib/caelestia-session-flow/wait-for-splash
+rm -f /usr/lib/caelestia-session-flow/wait-for-splash
 install -Dm644 "$here/caelestia-session-flow.desktop" /usr/share/caelestia-session-flow/wayland-sessions/caelestia-session-flow.desktop
 
 echo "KDE Wallet: open it with your password when you unlock (lock screen's PAM check)"
@@ -84,26 +84,25 @@ Conflicts=plymouth-quit.service
 OnFailure=plymouth-quit.service
 
 [Service]
-# Let the boot splash finish its intro first (at most 6 s).
-ExecStartPre=-/usr/lib/caelestia-session-flow/wait-for-splash
 ExecStartPre=-/usr/bin/plymouth deactivate
 ExecStartPost=-/bin/sh -c '(sleep 15; /usr/bin/plymouth quit --retain-splash) >/dev/null 2>&1 &'
 EOF
 systemctl daemon-reload
 
-install -Dm755 "$here/splash-priority" /usr/lib/caelestia-session-flow/splash-priority
-install -Dm644 "$here/caelestia-session-flow-splash.service" /etc/systemd/system/caelestia-session-flow-splash.service
-systemctl daemon-reload
-systemctl enable caelestia-session-flow-splash.service >/dev/null 2>&1 || true
+# (older versions boosted the splash's priority; not needed now that it stays black)
+if [ -f /etc/systemd/system/caelestia-session-flow-splash.service ]; then
+    systemctl disable caelestia-session-flow-splash.service >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/caelestia-session-flow-splash.service /usr/lib/caelestia-session-flow/splash-priority
+    systemctl daemon-reload
+fi
 
 echo "Boot splash theme"
 theme=/usr/share/plymouth/themes/caelestia-session-flow
 rm -rf "$theme"
 install -d "$theme"
 install -m644 "$here/plymouth/caelestia-session-flow.plymouth" "$theme/"
-sed "s/FRAME_COUNT/$(cat "$frames/count")/" "$here/plymouth/caelestia-session-flow.script" > "$theme/caelestia-session-flow.script"
-chmod 644 "$theme/caelestia-session-flow.script"
-install -m644 "$frames"/intro-*.png "$theme/"
+install -m644 "$here/plymouth/caelestia-session-flow.script" "$theme/"
+install -m644 "$frames/intro-$(( $(cat "$frames/count") - 1 )).png" "$theme/logo.png"
 
 echo "Kernel: start the monitor at its desktop refresh rate"
 param=""
