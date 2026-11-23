@@ -1,7 +1,7 @@
 # Caelestia Session Flow boot splash.
 # Plays Caelestia's logo intro once (frames rendered from the same QML the lock screen
-# uses) and then holds its last frame. The lock screen starts from that exact frame, so
-# the hand-over is invisible. Frames are 800x480, centred 50px above the middle at 1080p.
+# uses, 50 fps) and then holds its last frame. The lock screen starts from that exact frame, so
+# the hand-over is invisible. Frames are 420x390 around the logo.
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
@@ -12,11 +12,11 @@ for (i = 0; i < count; i++)
 
 scale = Window.GetHeight() / 1080;
 for (i = 0; i < count; i++)
-    if (scale != 1) frames[i] = frames[i].Scale(800 * scale, 480 * scale);
+    if (scale != 1) frames[i] = frames[i].Scale(420 * scale, 390 * scale);
 
 sprite = Sprite();
-sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 400 * scale);
-sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 290 * scale);
+sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 210 * scale);
+sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 228 * scale);
 
 # The NVIDIA driver takes the screen over ~1.3 s after the splash starts and the monitor
 # then blanks for a moment while it switches mode. Wait for that (2.6 s after the splash
@@ -58,7 +58,7 @@ fun refresh_callback ()
     else if (t < start)
         f = -1;
     else
-        f = Math.Int((t - start) * 30);
+        f = Math.Int((t - start) * 50);
     if (f >= count) f = count - 1;
     if (f < 0)
         sprite.SetOpacity(0);

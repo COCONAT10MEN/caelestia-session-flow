@@ -20,13 +20,13 @@ Item {
 
     SequentialAnimation {
         id: anim
-        PauseAnimation { duration: 60 + bit.order * 55 }
+        PauseAnimation { duration: 30 + bit.order * 38 }
         NumberAnimation {
             target: bit
             property: "p"
             from: 0
             to: 1
-            duration: 560
+            duration: 420
             easing.type: Easing.BezierSpline
             easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1]
         }

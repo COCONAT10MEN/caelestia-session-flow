@@ -25,7 +25,7 @@ Item {
 
     FlowText {
         id: flow
-        stagger: 70
+        stagger: 55
         rise: part.size * 0.25
         font.family: part.fontFamily
         font.pixelSize: part.size

@@ -11,7 +11,7 @@ Row {
     // Start fully written (no write-in animation), e.g. to pick up from the boot splash.
     property bool startShown: false
     property int stagger: 45
-    property int inDuration: 650
+    property int inDuration: 500
     property int outDuration: 320
     property real rise: 26
     property color colour: "white"

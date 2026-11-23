@@ -51,12 +51,11 @@ Scope {
         command: ["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Daemon", "--key", "LockOnStart", "--delete"]
     }
 
-    // The desktop is loaded: let the boot lock screen open (it holds the logo until now,
-    // so nothing animates while the session is still loading behind it).
-    Timer {
+    // Let the boot lock screen open once the desktop has finished loading (it holds the
+    // logo until then, so nothing animates while the session is still busy behind it).
+    Process {
         running: true
-        interval: 1500
-        onTriggered: Quickshell.execDetached(["sh", "-c", "d=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\" && touch \"$d/desktop-ready\""])
+        command: ["sh", root.pluginDir + "/desktop-ready.sh"]
     }
 
     // Boot frame: redraw when the colour scheme changes (no polling, a file watch).

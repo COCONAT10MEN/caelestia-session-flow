@@ -15,6 +15,11 @@ if grep -q "Caelestia Session Flow" /etc/pam.d/kde 2>/dev/null; then
 fi
 echo "- automatic login and SDDM settings: back to yours"
 
+if [ -f /etc/systemd/system/caelestia-session-flow-splash.service ]; then
+    systemctl disable caelestia-session-flow-splash.service >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/caelestia-session-flow-splash.service
+    systemctl daemon-reload
+fi
 if [ -f /etc/systemd/system/sddm.service.d/caelestia-session-flow.conf ]; then
     rm -f /etc/systemd/system/sddm.service.d/caelestia-session-flow.conf
     rmdir /etc/systemd/system/sddm.service.d 2>/dev/null || true

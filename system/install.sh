@@ -91,6 +91,11 @@ ExecStartPost=-/bin/sh -c '(sleep 15; /usr/bin/plymouth quit --retain-splash) >/
 EOF
 systemctl daemon-reload
 
+install -Dm755 "$here/splash-priority" /usr/lib/caelestia-session-flow/splash-priority
+install -Dm644 "$here/caelestia-session-flow-splash.service" /etc/systemd/system/caelestia-session-flow-splash.service
+systemctl daemon-reload
+systemctl enable caelestia-session-flow-splash.service >/dev/null 2>&1 || true
+
 echo "Boot splash theme"
 theme=/usr/share/plymouth/themes/caelestia-session-flow
 rm -rf "$theme"

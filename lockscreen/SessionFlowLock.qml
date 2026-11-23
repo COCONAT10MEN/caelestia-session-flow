@@ -881,17 +881,17 @@ Item {
         id: bootIn
         ParallelAnimation {
             ScriptAction { script: title.shown = false }
-            NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 650; easing.type: Easing.InCubic }
-            NumberAnimation { target: ui; property: "logoGone"; from: 0; to: 1; duration: 650; easing.type: Easing.InCubic }
+            NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 480; easing.type: Easing.InCubic }
+            NumberAnimation { target: ui; property: "logoGone"; from: 0; to: 1; duration: 480; easing.type: Easing.InCubic }
             SequentialAnimation {
-                PauseAnimation { duration: 380 }
+                PauseAnimation { duration: 260 }
                 ParallelAnimation {
-                    NumberAnimation { target: ui; property: "revealR"; from: 0; to: 1500; duration: 1250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
-                    NumberAnimation { target: ui; property: "wallZoom"; from: 1.12; to: 1.0; duration: 1400; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+                    NumberAnimation { target: ui; property: "revealR"; from: 0; to: 1500; duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+                    NumberAnimation { target: ui; property: "wallZoom"; from: 1.12; to: 1.0; duration: 1000; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
                 }
             }
             SequentialAnimation {
-                PauseAnimation { duration: 560 }
+                PauseAnimation { duration: 400 }
                 ScriptAction { script: ui.clockIn() }
             }
         }
@@ -908,35 +908,35 @@ Item {
     SequentialAnimation {
         id: clockInAnim
         ScriptAction { script: hours.shown = true }
-        PauseAnimation { duration: 110 }
+        PauseAnimation { duration: 80 }
         ScriptAction { script: minutes.shown = true }
-        PauseAnimation { duration: 140 }
+        PauseAnimation { duration: 100 }
         ScriptAction { script: { ampm.shown = true; ampmCard.shown = true; } }
         PauseAnimation { duration: 60 }
         ParallelAnimation {
-            NumberAnimation { target: ui; property: "pillP"; from: 0; to: 1; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+            NumberAnimation { target: ui; property: "pillP"; from: 0; to: 1; duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
             ScriptAction { script: pillText.shown = true }
         }
-        PauseAnimation { duration: 150 }
-        NumberAnimation { target: prompt; property: "p"; from: 0; to: 1; duration: 450; easing.type: Easing.OutCubic }
+        PauseAnimation { duration: 100 }
+        NumberAnimation { target: prompt; property: "p"; from: 0; to: 1; duration: 330; easing.type: Easing.OutCubic }
     }
 
     ParallelAnimation {
         id: toCardAnim
         NumberAnimation { target: prompt; property: "p"; to: 0; duration: 200; easing.type: Easing.InCubic }
-        NumberAnimation { target: ui; property: "bgBlur"; to: 0.5; duration: 450; easing.type: Easing.OutCubic }
-        NumberAnimation { target: ui; property: "morph"; to: 1; duration: 800; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
-        NumberAnimation { target: ui; property: "cardP"; to: 1; duration: 600; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+        NumberAnimation { target: ui; property: "bgBlur"; to: 0.5; duration: 320; easing.type: Easing.OutCubic }
+        NumberAnimation { target: ui; property: "morph"; to: 1; duration: 540; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
+        NumberAnimation { target: ui; property: "cardP"; to: 1; duration: 440; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
     }
 
     ParallelAnimation {
         id: toIdleAnim
-        NumberAnimation { target: ui; property: "bgBlur"; to: 0; duration: 450; easing.type: Easing.OutCubic }
-        NumberAnimation { target: ui; property: "morph"; to: 0; duration: 700; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
-        NumberAnimation { target: ui; property: "cardP"; to: 0; duration: 450; easing.type: Easing.InCubic }
+        NumberAnimation { target: ui; property: "bgBlur"; to: 0; duration: 320; easing.type: Easing.OutCubic }
+        NumberAnimation { target: ui; property: "morph"; to: 0; duration: 480; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
+        NumberAnimation { target: ui; property: "cardP"; to: 0; duration: 320; easing.type: Easing.InCubic }
         SequentialAnimation {
-            PauseAnimation { duration: 450 }
-            NumberAnimation { target: prompt; property: "p"; to: 1; duration: 400; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: 300 }
+            NumberAnimation { target: prompt; property: "p"; to: 1; duration: 300; easing.type: Easing.OutCubic }
         }
     }
 }
