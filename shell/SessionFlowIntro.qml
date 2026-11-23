@@ -30,13 +30,14 @@ Singleton {
 
     // After unlock (ms). KWin fades the lock screen's last frame (just the wallpaper by
     // then) out over the first ~0.3 s, so the desktop starts coming in as that clears.
+    // The steps are ~0.25 s apart so each one reads on its own.
     readonly property bool hasFrame: (GlobalConfig.border.thickness ?? 0) > 0
-    readonly property int desktopAt: 120
+    readonly property int desktopAt: 140
     // Icons and widgets come in as a wave from the middle of the screen: the ones in
     // the corners start this much later.
     readonly property int waveSpread: 160
-    readonly property int frameAt: 320
-    readonly property int barAt: hasFrame ? 520 : 320
+    readonly property int frameAt: 400
+    readonly property int barAt: hasFrame ? 600 : 400
 
     function apply(state: string): void {
         if (state === "locked") {
