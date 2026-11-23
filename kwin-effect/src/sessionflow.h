@@ -3,6 +3,7 @@
 #pragma once
 
 #include "effect/effect.h"
+#include "effect/effectwindow.h"
 
 #include <QColor>
 #include <QDateTime>
@@ -31,6 +32,8 @@ public:
     void prePaintScreen(ScreenPrePaintData &data) override;
     bool paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
     void postPaintScreen() override;
+    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data) override;
+    bool paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
     bool isActive() const override;
     int requestedEffectChainPosition() const override;
 
@@ -50,6 +53,14 @@ private:
     bool m_greeterSeenValid = false;
     bool m_bootImage = false;
     QDateTime m_coverTime;
+
+    // Unlock: the lock screen's last frame dissolves while the desktop grows in.
+    void startUnlock();
+    qreal unlockProgress() const;
+    bool m_unlocking = false;
+    std::chrono::steady_clock::time_point m_unlockStart;
+    EffectWindowDeletedRef m_lockGhost;
+    EffectWindow *m_lockGhostWindow = nullptr;
 };
 
 } // namespace KWin

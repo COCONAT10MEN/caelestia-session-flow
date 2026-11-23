@@ -3,7 +3,6 @@
         "Category": "Appearance",
         "Description": "Keeps Caelestia's login, lock and desktop flowing into each other with no black frames",
         "EnabledByDefault": true,
-        "Id": "caelestia_sessionflow",
         "License": "MIT",
         "Name": "Caelestia Session Flow"
     },

@@ -175,7 +175,8 @@ Item {
             scale: ui.wallZoom
         }
 
-        Rectangle { anchors.fill: parent; color: "black"; opacity: 0.30 }
+        // The 30% dim lifts as you unlock, so the last frame is your plain wallpaper.
+        Rectangle { anchors.fill: parent; color: "black"; opacity: 0.30 * (1 - ui.exitP) }
     }
 
     Rectangle { anchors.fill: parent; color: "black" }

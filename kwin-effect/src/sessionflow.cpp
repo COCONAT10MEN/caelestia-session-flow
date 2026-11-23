@@ -20,6 +20,9 @@
 #include <QJsonObject>
 #include <QPainter>
 #include <QUrl>
+#include <QVector2D>
+
+#include <cmath>
 
 using namespace std::chrono_literals;
 
@@ -63,11 +66,19 @@ SessionFlowEffect::SessionFlowEffect()
             }
             cover();
         } else {
-            // Unlocked: get out of the way at once (the reveal animation comes later).
             m_opacity = 0.0;
             m_revealing = false;
             m_greeterSeenValid = false;
-            effects->addRepaintFull();
+            startUnlock();
+        }
+    });
+
+    // Keep the lock screen's last frame on screen for the unlock dissolve.
+    connect(effects, &EffectsHandler::windowClosed, this, [this](EffectWindow *w) {
+        if (w->isLockScreen() && !m_lockGhostWindow) {
+            m_lockGhost = EffectWindowDeletedRef(w);
+            m_lockGhostWindow = w;
+            startUnlock();
         }
     });
 
@@ -168,6 +179,61 @@ EffectWindow *SessionFlowEffect::lockWindow() const
     return nullptr;
 }
 
+static constexpr auto s_unlockDuration = 560ms;
+static constexpr auto s_ghostDuration = 360ms;
+
+static qreal easeOutExpo(qreal t)
+{
+    return t >= 1.0 ? 1.0 : 1.0 - std::pow(2.0, -10.0 * t);
+}
+
+void SessionFlowEffect::startUnlock()
+{
+    if (m_unlocking) {
+        return;
+    }
+    m_unlocking = true;
+    m_unlockStart = std::chrono::steady_clock::now();
+    effects->addRepaintFull();
+}
+
+qreal SessionFlowEffect::unlockProgress() const
+{
+    return std::min<qreal>(1.0, std::chrono::duration<qreal>(std::chrono::steady_clock::now() - m_unlockStart) / s_unlockDuration);
+}
+
+void SessionFlowEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
+{
+    if (m_unlocking) {
+        data.setTransformed();
+    }
+    effects->prePaintWindow(view, w, data);
+}
+
+bool SessionFlowEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
+{
+    if (m_unlocking) {
+        const auto elapsed = std::chrono::steady_clock::now() - m_unlockStart;
+        if (w == m_lockGhostWindow) {
+            // The lock screen fades away on top...
+            const qreal g = std::min<qreal>(1.0, std::chrono::duration<qreal>(elapsed) / s_ghostDuration);
+            data.multiplyOpacity(1.0 - g * g);
+        } else if (!w->isDesktop() && !w->isLockScreen()) {
+            // ...while windows and panels grow in from the middle of their screen.
+            // The wallpaper (desktop) stays put, so it reads as one continuous picture.
+            const qreal t = easeOutExpo(unlockProgress());
+            const qreal s = 0.96 + 0.04 * t;
+            const auto *screen = w->screen();
+            const QPointF c = screen ? QPointF(screen->geometry().center()) : QPointF(w->frameGeometry().center());
+            const QPointF p = w->pos();
+            data *= QVector2D(s, s);
+            data += QPointF((1.0 - s) * (c.x() - p.x()), (1.0 - s) * (c.y() - p.y()));
+            data.multiplyOpacity(std::min<qreal>(1.0, t * 1.15));
+        }
+    }
+    return effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+}
+
 void SessionFlowEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     if (m_opacity > 0.0 && !m_revealing && effects->isScreenLocked()) {
@@ -242,7 +308,13 @@ bool SessionFlowEffect::paintScreen(const RenderTarget &renderTarget, const Rend
 void SessionFlowEffect::postPaintScreen()
 {
     effects->postPaintScreen();
-    if (m_opacity > 0.0) {
+    if (m_unlocking && unlockProgress() >= 1.0 && std::chrono::steady_clock::now() - m_unlockStart >= s_ghostDuration) {
+        m_unlocking = false;
+        m_lockGhost = EffectWindowDeletedRef();
+        m_lockGhostWindow = nullptr;
+        effects->addRepaintFull();
+    }
+    if (m_opacity > 0.0 || m_unlocking) {
         // Keep frames coming while covering (to notice the lock screen) or fading.
         effects->addRepaintFull();
     }
@@ -250,7 +322,7 @@ void SessionFlowEffect::postPaintScreen()
 
 bool SessionFlowEffect::isActive() const
 {
-    return m_opacity > 0.0;
+    return m_opacity > 0.0 || m_unlocking;
 }
 
 } // namespace KWin
