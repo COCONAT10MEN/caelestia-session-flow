@@ -82,25 +82,37 @@ Item {
         connectedSources: ui.bootMode && !ui.testMode ? ["sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\"; f=\"$d/desktop-ready\"; [ -e \"$f\" ] || timeout 25 inotifywait -qq -e create,attrib,moved_to --include desktop-ready \"$d\" || true; echo ok'"] : []
         onNewData: source => { disconnectSource(source); ui.desktopReady = true; }
     }
-    onTestModeChanged: if (testMode) desktopReady = true
-    Component.onCompleted: if (testMode) desktopReady = true
+    // At boot the logo intro waits (on black) until Caelestia's shell is up: its start
+    // (above all opening the video wallpaper) briefly stalls the screen, so it happens
+    // before the logo moves, and the desktop loads alongside the intro instead of after it.
+    // The plugin touches shell-up when it loads; at most 10 s.
+    property bool shellUp: false
+    onShellUpChanged: maybeStartIntro()
+    property bool introStarted: false
+    function maybeStartIntro(): void {
+        if (ui.phase === "boot" && ui.shellUp && !ui.introStarted) {
+            ui.introStarted = true;
+            bootIntro.start();
+        }
+    }
+    P5.DataSource {
+        id: shellWatch
+        engine: "executable"
+        connectedSources: ui.bootMode && !ui.testMode ? ["sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\"; f=\"$d/shell-up\"; [ -e \"$f\" ] || timeout 10 inotifywait -qq -e create,attrib,moved_to --include shell-up \"$d\" || true; echo ok'"] : []
+        onNewData: source => { disconnectSource(source); ui.shellUp = true; }
+    }
+    onTestModeChanged: if (testMode) { desktopReady = true; shellUp = true; }
+    Component.onCompleted: if (testMode) { desktopReady = true; shellUp = true; }
     // Boot intro: Caelestia's logo, same timing as on its About page.
     // Opening into the lock screen waits for the intro, the wallpaper and the desktop.
     SequentialAnimation {
         id: bootIntro
-        // The KWin effect hands over to us, and the first frames (still black) do one-off
-        // setup work; start moving only after that.
-        PauseAnimation { duration: 600 }
+        // Let the first frames' one-off setup work (and the shell's last start-up work)
+        // pass before anything moves.
+        PauseAnimation { duration: 400 }
         ScriptAction { script: logo.play = true }
         PauseAnimation { duration: 2150 }
         ScriptAction { script: ui.bootGateOpen = true }
-        PauseAnimation { duration: 200 }
-        // Caelestia's shell waits for this before it starts loading (wait-for-intro.sh),
-        // so its start-up can't make the logo stutter.
-        ScriptAction {
-            script: if (!ui.testMode)
-                readySignal.connectSource("sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\" && touch \"$d/intro-done\"'")
-        }
     }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
 
@@ -886,7 +898,7 @@ Item {
         clock.measure();
         if (ui.bootMode) {
             ui.phase = "boot";
-            bootIntro.start();
+            maybeStartIntro();
         } else {
             ui.phase = "idle";
             ui.revealR = 1500;

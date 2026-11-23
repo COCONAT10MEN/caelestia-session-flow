@@ -22,7 +22,7 @@ start)
     printf '[Shell]\nShellPackage=csf-test.desktop\n' > "$n/config/plasmashellrc"
     if [ "$2" = boot ]; then
         mkdir -p "$r"
-        for m in booted desktop-ready revealed; do [ -e "$r/$m" ] && mv -f "$r/$m" "$r/$m.keep"; done
+        for m in booted desktop-ready revealed shell-up; do [ -e "$r/$m" ] && mv -f "$r/$m" "$r/$m.keep"; done
     fi
     cat > "$n/run.sh" <<EOS
 #!/bin/sh
@@ -39,7 +39,7 @@ EOS
     ;;
 stop)
     systemctl --user stop csf-nested 2>/dev/null || true
-    for m in booted desktop-ready revealed; do [ -e "$r/$m.keep" ] && mv -f "$r/$m.keep" "$r/$m"; done
+    for m in booted desktop-ready revealed shell-up; do [ -e "$r/$m.keep" ] && mv -f "$r/$m.keep" "$r/$m"; done
     touch "$r/booted"
     ;;
 esac

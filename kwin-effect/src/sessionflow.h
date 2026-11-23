@@ -65,6 +65,7 @@ private:
     std::chrono::milliseconds m_windowsHold{80};
     std::chrono::milliseconds m_ghostDuration{420};
     std::chrono::steady_clock::time_point m_unlockStart;
+    qint64 m_unlockStartMs = 0;
     std::chrono::steady_clock::time_point m_lastUnlockFrame;
     EffectWindowDeletedRef m_lockGhost;
     EffectWindow *m_lockGhostWindow = nullptr;

@@ -44,10 +44,11 @@ Scope {
         }
     }
 
-    // At boot, Caelestia's shell waits for the boot logo's intro (systemd drop-in).
+    // Older versions made the shell wait for the boot logo (a systemd drop-in). The logo
+    // now waits for the shell instead, so the shell starts right away: take that out.
     Process {
         running: true
-        command: ["python3", "-I", root.pluginDir + "/patch.py", "apply-systemd"]
+        command: ["python3", "-I", root.pluginDir + "/patch.py", "revert-systemd"]
         stdout: StdioCollector { onStreamFinished: root.report("boot start order", text) }
     }
 
@@ -58,8 +59,8 @@ Scope {
         command: ["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Daemon", "--key", "LockOnStart", "--delete"]
     }
 
-    // Let the boot lock screen open once the desktop has finished loading (it holds the
-    // logo until then, so nothing animates while the session is still busy behind it).
+    // Tell the boot lock screen the shell is up (its logo intro waits for that) and, once
+    // things are quiet, that the desktop has loaded (the lock screen opens up then).
     Process {
         running: true
         command: ["sh", root.pluginDir + "/desktop-ready.sh"]

@@ -101,13 +101,21 @@ static QString shellStateFile(const char *name)
     return dir.isEmpty() ? runtimeMarker(name) : dir + QLatin1Char('/') + QLatin1String(name);
 }
 
-static void writeSessionState(bool locked)
+// "unlocked <ms>" carries the moment our unlock animation started (ms since the epoch),
+// so the shell's intro runs on the same clock as the lock screen fading out here.
+static void writeSessionState(bool locked, qint64 unlockStartMs = 0)
 {
     const QString path = shellStateFile("session-state");
     QDir().mkpath(QFileInfo(path).path());
     QFile f(path);
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        f.write(locked ? QByteArrayLiteral("locked\n") : QByteArrayLiteral("unlocked\n"));
+        if (locked) {
+            f.write(QByteArrayLiteral("locked\n"));
+        } else if (unlockStartMs > 0) {
+            f.write(QByteArrayLiteral("unlocked ") + QByteArray::number(unlockStartMs) + '\n');
+        } else {
+            f.write(QByteArrayLiteral("unlocked\n"));
+        }
     }
 }
 
@@ -123,8 +131,8 @@ SessionFlowEffect::SessionFlowEffect()
     writeSessionState(effects->isScreenLocked());
 
     connect(effects, &EffectsHandler::screenLockingChanged, this, [this](bool locked) {
-        writeSessionState(locked);
         if (locked) {
+            writeSessionState(true);
             if (m_bootImage) {
                 loadCurtainImage(false);
             }
@@ -134,7 +142,8 @@ SessionFlowEffect::SessionFlowEffect()
             m_revealing = false;
             m_greeterSeenValid = false;
             endBootQuiet(true);
-            startUnlock();
+            startUnlock(); // usually already running: the lock window closed just before
+            writeSessionState(false, m_unlockStartMs);
         }
     });
 
@@ -302,8 +311,9 @@ static constexpr auto s_ghostDuration = 420ms;
 // while nothing moves.
 static constexpr auto s_unlockHold = 80ms;
 // With the shell's intro, the app windows grow in together with the frame, after the
-// desktop's icons and widgets have started popping in.
-static constexpr auto s_windowsHoldShellIntro = 440ms;
+// lock screen is gone and the desktop's icons and widgets have popped in. Must match
+// frameAt in the shell's SessionFlowIntro.qml (same clock: the time written above).
+static constexpr auto s_windowsHoldShellIntro = 900ms;
 // The lock screen's last frame is only the wallpaper by then (the card has gone), so with
 // the shell's intro it clears quickly and lets the desktop's own animation be seen.
 static constexpr auto s_ghostDurationShellIntro = 240ms;
@@ -322,6 +332,7 @@ void SessionFlowEffect::startUnlock()
     }
     m_unlocking = true;
     m_unlockStart = std::chrono::steady_clock::now();
+    m_unlockStartMs = QDateTime::currentMSecsSinceEpoch();
     m_lastUnlockFrame = {};
     m_shellIntro = QFileInfo::exists(shellStateFile("shell-intro"));
     m_windowsHold = m_shellIntro ? std::chrono::duration_cast<std::chrono::milliseconds>(s_windowsHoldShellIntro) : std::chrono::duration_cast<std::chrono::milliseconds>(s_unlockHold);

@@ -21,8 +21,8 @@ Usage:
     patch.py status [lockscreen dir]   -> APPLIED | MISSING
     patch.py apply-shell  <shell dir>  -> OK | PATCHED | FAILED: <reason>
     patch.py revert-shell <shell dir>  -> REVERTED | NOTHING
-    patch.py apply-systemd             -> OK | PATCHED   (shell waits for the boot logo)
-    patch.py revert-systemd            -> REVERTED | NOTHING
+    patch.py revert-systemd            -> REVERTED | NOTHING  (removes the old "shell waits for
+                                          the boot logo" drop-in; the logo waits for the shell now)
 """
 
 import filecmp
@@ -246,28 +246,6 @@ DROPIN_DIR = os.path.expanduser("~/.config/systemd/user/caelestia-shell.service.
 DROPIN = os.path.join(DROPIN_DIR, "caelestia-session-flow.conf")
 
 
-def dropin_text():
-    return ("# Written by Caelestia Session Flow: at boot, start the shell only once the boot\n"
-            "# logo's intro has finished (wait-for-intro.sh), so it can't make the logo stutter.\n"
-            "[Service]\n"
-            f"ExecStartPre=-/bin/sh {os.path.join(HERE, 'wait-for-intro.sh')}\n")
-
-
-def apply_systemd(_=None):
-    want = dropin_text()
-    try:
-        with open(DROPIN, encoding="utf-8") as f:
-            if f.read() == want:
-                return "OK"
-    except OSError:
-        pass
-    os.makedirs(DROPIN_DIR, exist_ok=True)
-    write_atomic(DROPIN, want.encode())
-    import subprocess
-    subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
-    return "PATCHED"
-
-
 def revert_systemd(_=None):
     if not os.path.exists(DROPIN):
         return "NOTHING"
@@ -284,7 +262,7 @@ def revert_systemd(_=None):
 def main():
     actions = {"apply": apply, "revert": revert, "status": status,
                "apply-shell": apply_shell, "revert-shell": revert_shell,
-               "apply-systemd": apply_systemd, "revert-systemd": revert_systemd}
+               "revert-systemd": revert_systemd}
     if len(sys.argv) < 2 or sys.argv[1] not in actions:
         print(__doc__.strip())
         return 2

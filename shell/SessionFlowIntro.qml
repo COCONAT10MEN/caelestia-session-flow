@@ -28,17 +28,21 @@ Singleton {
     property bool barHidden: false
     property bool locked: false
 
-    // After unlock (ms). KWin fades the lock screen's last frame (just the wallpaper by
-    // then) out over the first ~0.3 s, so the desktop starts coming in as that clears.
-    // The steps are ~0.25 s apart so each one reads on its own (a widget's own fade-in
-    // shows ~0.1 s after it is told to appear, so the widgets are told first and early).
+    // Timeline after unlock, in ms from the moment KWin started its unlock animation (it
+    // writes that time into the state file). KWin fades the lock screen's last frame out
+    // by ~0.3 s; the desktop then builds up only after a short beat of bare wallpaper, so
+    // the lock screen is clearly gone first. The steps are ~0.25 s apart so each one
+    // reads on its own (a widget's own fade shows ~0.1 s after it is told to appear).
+    // KWin grows the app windows in at frameAt too (s_windowsHoldShellIntro).
     readonly property bool hasFrame: (GlobalConfig.border.thickness ?? 0) > 0
-    readonly property int desktopAt: 40
+    readonly property int desktopAt: 520
     // Icons and widgets come in as a wave from the middle of the screen: the ones in
     // the corners start this much later.
     readonly property int waveSpread: 120
-    readonly property int frameAt: 440
-    readonly property int barAt: hasFrame ? 660 : 440
+    readonly property int frameAt: 900
+    readonly property int barAt: hasFrame ? 1120 : 900
+    // How late we heard about the unlock (the timeline is shifted back by this).
+    property int lag: 0
 
     function apply(state: string): void {
         if (state === "locked") {
@@ -51,6 +55,8 @@ Singleton {
             if (!root.locked)
                 return;
             root.locked = false;
+            const t0 = parseInt(state.slice(8).trim());
+            root.lag = t0 > 0 ? Math.max(0, Math.min(2000, Date.now() - t0)) : 0;
             intro.restart();
         }
     }
@@ -59,15 +65,15 @@ Singleton {
         id: intro
 
         SequentialAnimation {
-            PauseAnimation { duration: root.desktopAt }
+            PauseAnimation { duration: Math.max(0, root.desktopAt - root.lag) }
             PropertyAction { target: root; property: "desktopShown"; value: true }
         }
         SequentialAnimation {
-            PauseAnimation { duration: root.frameAt }
+            PauseAnimation { duration: Math.max(0, root.frameAt - root.lag) }
             PropertyAction { target: root; property: "frameHidden"; value: false }
         }
         SequentialAnimation {
-            PauseAnimation { duration: root.barAt }
+            PauseAnimation { duration: Math.max(0, root.barAt - root.lag) }
             PropertyAction { target: root; property: "barHidden"; value: false }
         }
     }
