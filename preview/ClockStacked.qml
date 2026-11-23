@@ -22,6 +22,7 @@ ColumnLayout {
     readonly property alias minutesItem: minutes
     readonly property alias ampmItem: ampm
     readonly property alias pillItem: pill
+    readonly property real pillTextPx: pillText.font.pixelSize
 
     // Caelestia point sizes: headline.medium 28, label.medium 12, label.large 14.
     function px(pt) { return pt * 96 / 72; }

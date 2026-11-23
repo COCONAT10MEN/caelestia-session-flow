@@ -211,8 +211,9 @@ Item {
             ClockCompact {
                 id: cardRef
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 50
-                s: 1.3
+                y: 78
+                s: 1.4
+                stackedPill: true
                 opacity: 0
                 clockFont: root.clockFont
                 sansFont: root.caeSans
@@ -220,7 +221,7 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 266
+                y: 318
                 go: root.morph > 0.55
                 order: 1
                 popScale: 0.4
@@ -234,7 +235,7 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 494
+                y: 544
                 go: root.morph > 0.55
                 order: 2
                 Row {
@@ -247,7 +248,7 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 550
+                y: 616
                 go: root.morph > 0.55
                 order: 3
                 Rectangle {
@@ -284,7 +285,7 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 624
+                y: 702
                 go: root.morph > 0.55
                 order: 4
                 Row {
@@ -303,7 +304,7 @@ Item {
 
             CardBit {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 788
+                y: 798
                 go: root.morph > 0.55
                 order: 5
                 Row {
@@ -422,8 +423,8 @@ Item {
                 scale: 0.3 + 0.7 * root.wideP
             }
 
-            // The date pill: the stacked clock's pill moves and stretches into
-            // the compact clock's pill, swapping its text on the way.
+            // The date bubble: the same one under both clocks; it just moves and
+            // resizes from under the big clock to under the card clock.
             Rectangle {
                 id: pill
                 readonly property real t: root.morph
@@ -432,9 +433,9 @@ Item {
                 width: root.lerp(clock.aPill.width, clock.bPill.width, t)
                 height: root.lerp(clock.aPill.height, clock.bPill.height, t)
                 radius: height / 2
-                color: Qt.tint(Qt.alpha(root.cPrimary, 0.14), Qt.alpha(root.cSecondary, 0.12 * t))
+                color: Qt.alpha(root.cPrimary, 0.14)
                 border.width: 1
-                border.color: Qt.alpha(root.lerp(0, 1, t) > 0.5 ? root.cSecondary : root.cPrimary, root.lerp(0.25, 0.22, t))
+                border.color: Qt.alpha(root.cPrimary, 0.25)
                 opacity: root.pillP
                 scale: 0.7 + 0.3 * root.pillP
 
@@ -446,21 +447,9 @@ Item {
                     stagger: 18
                     rise: 12
                     font.family: root.caeSans
-                    font.pixelSize: 14 * 2.0 * 96 / 72 * (1 - 0.35 * pill.t)
+                    font.pixelSize: root.lerp(idleRef.pillTextPx, cardRef.pillTextItem.font.pixelSize, pill.t)
                     font.letterSpacing: 2
                     font.weight: Font.Bold
-                }
-                FlowText {
-                    id: pillNew
-                    anchors.centerIn: parent
-                    text: "Monday, November 23"
-                    colour: root.cSecondary
-                    stagger: 16
-                    rise: 12
-                    font.family: root.caeSans
-                    font.pixelSize: 14 * 1.3 * 96 / 72
-                    font.letterSpacing: 1
-                    font.weight: Font.Medium
                 }
             }
         }
@@ -514,7 +503,6 @@ Item {
         ScriptAction { script: clock.measure() }
         ParallelAnimation {
             NumberAnimation { target: prompt; property: "p"; to: 0; duration: 200; easing.type: Easing.InCubic }
-            ScriptAction { script: pillOld.shown = false }
             ScriptAction { script: ampmCard.shown = true }
             NumberAnimation { target: root; property: "bgBlur"; from: 0; to: 0.5; duration: 450; easing.type: Easing.OutCubic }
             NumberAnimation { target: root; property: "morph"; from: 0; to: 1; duration: 800; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
@@ -523,7 +511,7 @@ Item {
                 PauseAnimation { duration: 420 }
                 ParallelAnimation {
                     NumberAnimation { target: root; property: "wideP"; from: 0; to: 1; duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
-                    ScriptAction { script: pillNew.shown = true }
+                    ScriptAction { }
                 }
             }
         }

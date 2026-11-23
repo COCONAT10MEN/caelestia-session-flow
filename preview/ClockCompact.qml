@@ -18,6 +18,9 @@ ColumnLayout {
     property string minuteText: "35"
     property string amPmText: "AM"
     property string dateText: "Monday, November 23"
+    // Use the stacked clock's date bubble ("MON, NOV 23") instead of Caelestia's
+    // compact one, so the bubble carries over unchanged between the two clocks.
+    property bool stackedPill: false
 
     readonly property alias hoursItem: hours
     readonly property alias colonItem: colon
@@ -79,22 +82,22 @@ ColumnLayout {
     Rectangle {
         id: pill
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredHeight: pillText.implicitHeight + 8 * root.s * 1.4
-        Layout.preferredWidth: pillText.implicitWidth + 16 * root.s * 1.8
+        Layout.preferredHeight: pillText.implicitHeight + (root.stackedPill ? 4 * root.s * 1.6 : 8 * root.s * 1.4)
+        Layout.preferredWidth: pillText.implicitWidth + (root.stackedPill ? 12 * root.s * 1.8 : 16 * root.s * 1.8)
         radius: height / 2
-        color: Qt.alpha(root.secondary, 0.12)
+        color: Qt.alpha(root.stackedPill ? root.primary : root.secondary, root.stackedPill ? 0.14 : 0.12)
         border.width: 1
-        border.color: Qt.alpha(root.secondary, 0.22)
+        border.color: Qt.alpha(root.stackedPill ? root.primary : root.secondary, root.stackedPill ? 0.25 : 0.22)
 
         Text {
             id: pillText
             anchors.centerIn: parent
-            text: root.dateText
+            text: root.stackedPill ? "MON, NOV 23" : root.dateText
             font.family: root.sansFont
             font.pixelSize: root.px(14 * root.s)
-            font.letterSpacing: 1
-            font.weight: Font.Medium
-            color: root.secondary
+            font.letterSpacing: root.stackedPill ? 2 : 1
+            font.weight: root.stackedPill ? Font.Bold : Font.Medium
+            color: root.stackedPill ? root.primary : root.secondary
         }
     }
 }
