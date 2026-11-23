@@ -24,22 +24,41 @@ sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 290 * scale);
 # sddm.service waits for the intro to finish before taking over.
 boot = Plymouth.GetMode() == "boot";
 
-# Steady clock: one step per refresh (Plymouth refreshes 50 times a second). It doesn't
-# run while the screen is being taken over, so it naturally waits for the screen; the
-# intro starts after 3.8 s of refreshes. No catching up with the boot clock: that made
-# the speed uneven.
-start = 3.8 * 50;
+# Steady clock that keeps real time. Plymouth's own boot clock only updates now and then,
+# and its refresh rate differs per machine, so: count refreshes, and once (about a second
+# in) work out how long one refresh really takes from the boot clock. After that the step
+# never changes, so the speed stays even. The intro starts 3.8 s after the splash appears.
+start = 3.8;
+dt = 1 / 50;
+t = 0;
 ticks = 0;
+calibrated = 0;
+firstD = -1;
+firstTicks = 0;
+
+fun progress_callback (duration, progress)
+{
+    if (firstD < 0) {
+        firstD = duration;
+        firstTicks = ticks;
+    } else if (!calibrated && duration - firstD >= 1 && ticks > firstTicks) {
+        measured = (duration - firstD) / (ticks - firstTicks);
+        if (measured > 0.004 && measured < 0.1) dt = measured;
+        calibrated = 1;
+    }
+}
+Plymouth.SetBootProgressFunction(progress_callback);
 
 fun refresh_callback ()
 {
     ticks++;
+    t += dt;
     if (!boot)
         f = count - 1;
-    else if (ticks < start)
+    else if (t < start)
         f = -1;
     else
-        f = Math.Int((ticks - start) * 30 / 50);
+        f = Math.Int((t - start) * 30);
     if (f >= count) f = count - 1;
     if (f < 0)
         sprite.SetOpacity(0);

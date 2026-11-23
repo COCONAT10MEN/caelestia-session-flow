@@ -239,7 +239,9 @@ Item {
     MultiEffect {
         anchors.fill: parent
         source: softWall
-        maskEnabled: ui.revealR < 1400
+        // Never toggled: switching it rebuilds the shader (a hitch). Past the screen edge
+        // the circle simply covers everything.
+        maskEnabled: true
         maskSource: revealMask
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1.0
