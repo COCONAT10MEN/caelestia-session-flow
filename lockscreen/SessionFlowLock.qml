@@ -62,7 +62,17 @@ Item {
     property bool dataReady: false
     readonly property bool wallReady: wallpaperIsVideo ? video.playbackState === MediaPlayer.PlayingState && video.position > 0
                                                        : (wallImage.status === Image.Ready || wallpaperPath === "")
-    readonly property bool ready: dataReady && wallReady && fontsReady
+    // At boot the screen is only the logo on black, so we can take over from the boot
+    // splash before the wallpaper video has loaded; the reveal waits for it instead.
+    readonly property bool ready: dataReady && fontsReady && (bootMode || wallReady)
+    property bool bootGateOpen: false
+    onWallReadyChanged: maybeOpenBoot()
+    onBootGateOpenChanged: maybeOpenBoot()
+    function maybeOpenBoot(): void {
+        if (ui.phase === "boot" && ui.bootGateOpen && ui.wallReady && !bootIn.running && ui.logoGone === 0)
+            bootIn.start();
+    }
+    Timer { id: bootGate; interval: 450; onTriggered: ui.bootGateOpen = true }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
 
     property real revealR: 0
@@ -841,7 +851,7 @@ Item {
         clock.measure();
         if (ui.bootMode) {
             ui.phase = "boot";
-            bootIn.restart();
+            bootGate.start();   // let the KWin effect hand over first
         } else {
             ui.phase = "idle";
             ui.revealR = 1500;
@@ -851,9 +861,6 @@ Item {
 
     SequentialAnimation {
         id: bootIn
-        // The boot splash left the logo and title on screen; let the KWin effect hand
-        // over to us (250 ms), give it a beat, then open up.
-        PauseAnimation { duration: 450 }
         ParallelAnimation {
             ScriptAction { script: title.shown = false }
             NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 650; easing.type: Easing.InCubic }
