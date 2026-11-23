@@ -869,6 +869,22 @@ Item {
         }
     }
 
+    // Frame watch (first minute only): logs any frame slower than 50 ms with what the
+    // lock screen was doing, so a hitch on a real boot can be traced instead of guessed.
+    property double lastSwap: 0
+    property double startedAt: Date.now()
+    Connections {
+        target: ui.Window.window
+        enabled: !ui.testMode && Date.now() - ui.startedAt < 60000
+        ignoreUnknownSignals: true
+        function onFrameSwapped() {
+            const now = Date.now();
+            if (ui.lastSwap > 0 && now - ui.lastSwap > 50)
+                console.warn(`[session-flow] slow frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, phase=${ui.phase} reveal=${Math.round(ui.revealR)} logo=${ui.logoGone.toFixed(2)} morph=${ui.morph.toFixed(2)}`);
+            ui.lastSwap = now;
+        }
+    }
+
     // Starting up: hold until everything is loaded, then animate in.
     onReadyChanged: if (ready && phase === "starting") start()
     function start(): void {
