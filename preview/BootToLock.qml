@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-// Preview: Caelestia boot animation -> lock screen (idle clock) -> password card.
-// Login screen look follows the Caelestia SDDM "Minimalist V2" theme the user runs.
+// Preview: Caelestia boot animation -> lock screen -> password card.
+// Login card follows the Caelestia SDDM "Minimalist V2" theme the user runs; the
+// clocks are Caelestia's own desktop clock layouts (stacked on the lock screen,
+// wide in the card). The wallpaper is the user's live video wallpaper.
 // Everything is drawn in a 1920x1080 design space and scaled to the window.
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Shapes
 
 Item {
     id: root
@@ -16,16 +17,19 @@ Item {
     readonly property color cPrimary: "#ffb4a9"
     readonly property color cOnPrimary: "#561e17"
     readonly property color cSecondary: "#e7bdb6"
+    readonly property color cTertiary: "#dec38c"
     readonly property color cSurface: "#1a1110"
     readonly property color cOnSurface: "#f1dedc"
     readonly property color cOnSurfaceVariant: "#d8c2be"
     readonly property color cSurfaceContainer: "#271d1c"
 
-    readonly property string wallpaper: "file:///home/coconat10men/.cache/caelestia/wallpapers/147fd41789e2c5ef15dd799df9419f0f7a4f2a9e9d6bdd74dfb03f46c09d57d1/first_frame_hifi.png"
+    // Video wallpaper, pre-split into frames for this offline render (30 fps, 10 s loop).
+    property string wallFrames: Qt.resolvedUrl("../out/wallframes/")
     readonly property string avatar: "file:///home/coconat10men/.face"
 
-    // What the login screen renders with today.
-    readonly property string sans: "Noto Sans"
+    readonly property string sans: "Noto Sans"            // the login card's text today
+    readonly property string clockFont: "Rubik"           // Caelestia appearance.font.clock
+    readonly property string caeSans: ""                  // Caelestia appearance.font.body ("" as in Caelestia)
     readonly property string icons: "Material Symbols Rounded"
 
     FontLoader {
@@ -35,16 +39,23 @@ Item {
     readonly property string titleFont: sansFlex.status === FontLoader.Ready ? sansFlex.font.family : sans
 
     // Animated state
+    property real wallMs: 0
+    readonly property int wallFrame: Math.floor(wallMs * 30 / 1000) % 300 + 1
     property real revealR: 0
     property real wallZoom: 1.12
     property real bgBlur: 0
     property real logoSpin: 0
     property real logoGone: 0      // 0 = logo at rest, 1 = wound back into the centre
-    property real morph: 0         // 0 = big idle clock, 1 = clock sitting in the card
+    property real pillP: 0         // stacked clock's date pill
+    property real morph: 0         // 0 = stacked clock on the lock screen, 1 = wide clock in the card
+    property real wideP: 0         // colon, divider and date column of the wide clock
     property real cardP: 0
     property int typed: 0
 
-    signal popCard()
+    NumberAnimation on wallMs { from: 0; to: 600000; duration: 600000; running: true }
+
+    function pad4(n) { return ("000" + n).slice(-4); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
 
     Item {
         id: stage
@@ -56,7 +67,7 @@ Item {
 
         Rectangle { anchors.fill: parent; color: "black" }
 
-        // Wallpaper (with the theme's 30% black overlay), opened from the centre.
+        // Wallpaper (with the theme's 30% black overlay).
         Item {
             id: wallLayer
             anchors.fill: parent
@@ -64,8 +75,10 @@ Item {
             layer.enabled: true
             Image {
                 anchors.fill: parent
-                source: root.wallpaper
+                source: root.wallFrames + root.pad4(root.wallFrame) + ".jpg"
                 fillMode: Image.PreserveAspectCrop
+                asynchronous: false
+                cache: false
                 scale: root.wallZoom
                 smooth: true
             }
@@ -141,19 +154,15 @@ Item {
             badgeStrokeColour: root.cSurface
         }
 
-        // ---- Lock screen: idle ----
-        FlowText {
-            id: date
-            x: 40; y: 40
-            text: "Monday, November 23"
-            colour: "white"
-            stagger: 16
-            rise: 14
-            font.family: root.sans
-            font.pixelSize: 22
-            font.weight: Font.Medium
-            layer.enabled: true
-            layer.effect: MultiEffect { shadowEnabled: true; shadowColor: "black"; shadowBlur: 1.0; shadowOpacity: 0.9; shadowVerticalOffset: 3; autoPaddingEnabled: true }
+        // ---- Lock screen ----
+        // Layout reference for Caelestia's stacked clock (never drawn).
+        ClockStacked {
+            id: idleRef
+            anchors.centerIn: parent
+            s: 2.0
+            opacity: 0
+            clockFont: root.clockFont
+            sansFont: root.caeSans
         }
 
         Text {
@@ -169,7 +178,7 @@ Item {
             color: root.cOnSurfaceVariant
         }
 
-        // ---- Lock screen: password card ----
+        // ---- Password card ----
         Item {
             id: card
             x: 685; y: 115; width: 550; height: 850
@@ -198,26 +207,15 @@ Item {
                 }
             }
 
-            // Where the big clock lands (layout reference only, never drawn).
-            Row {
-                id: cardClockRef
+            // Layout reference for Caelestia's wide clock (never drawn).
+            ClockWide {
+                id: cardRef
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 64
+                s: 0.92
                 opacity: 0
-                Text { id: refH; text: "07"; font.family: root.sans; font.pixelSize: 96; font.weight: Font.Bold }
-                Text { id: refColon; text: ":"; font.family: root.sans; font.pixelSize: 96; font.weight: Font.Bold }
-                Text { id: refM; text: "35"; font.family: root.sans; font.pixelSize: 96; font.weight: Font.Bold }
-                Item { width: 8; height: 1 }
-                Text { id: refAm; anchors.baseline: refM.baseline; text: "AM"; font.family: root.sans; font.pixelSize: 34; font.weight: Font.Bold }
-            }
-
-            CardBit {
-                id: cardDate
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 200
-                go: root.cardP > 0.02
-                order: 0
-                Text { text: "MONDAY • 23 NOV"; font.family: root.sans; font.pixelSize: 18; font.weight: Font.Bold; color: root.cOnSurfaceVariant }
+                clockFont: root.clockFont
+                sansFont: root.caeSans
             }
 
             CardBit {
@@ -316,81 +314,150 @@ Item {
             }
         }
 
-        // ---- The one clock: born from the logo, then carried into the card ----
+        // ---- The one clock: Caelestia's stacked clock, carried into the card
+        //      where it unfolds into Caelestia's wide clock ----
         Item {
             id: clock
             anchors.fill: parent
 
-            // Big idle positions (the theme's centred stacked clock).
-            readonly property point bigH: Qt.point(960, 440)
-            readonly property point bigAm: Qt.point(960, 541)
-            readonly property point bigM: Qt.point(960, 641)
-            // Card positions, read from the reference row.
-            property point smallH
-            property point smallAm
-            property point smallM
-            property point smallColon
+            // Centres of each piece in both layouts.
+            property point aH; property point aM; property point aAm; property point aPill
+            property point bH; property point bM; property point bAm; property point bColon
+            property point bDiv; property point bMonth; property point bDay; property point bWeek
+            property real bDivH: 0
 
-            function measure(): void {
-                // Measured in the card's own (unscaled) space, so the target is where
-                // the text sits once the card has fully opened.
-                const c = (it) => {
-                    const q = it.mapToItem(card, it.width / 2, it.height / 2);
-                    return Qt.point(card.x + q.x, card.y + q.y);
-                };
-                smallH = c(refH);
-                smallM = c(refM);
-                smallAm = c(refAm);
-                smallColon = c(refColon);
+            function centreIn(it) { return it.mapToItem(stage, it.width / 2, it.height / 2); }
+            function centreInCard(it) {
+                const q = it.mapToItem(card, it.width / 2, it.height / 2);
+                return Qt.point(card.x + q.x, card.y + q.y);
             }
+            function measure(): void {
+                aH = centreIn(idleRef.hoursItem);
+                aM = centreIn(idleRef.minutesItem);
+                aAm = centreIn(idleRef.ampmItem);
+                aPill = centreIn(idleRef.pillItem);
+                bH = centreInCard(cardRef.hoursItem);
+                bM = centreInCard(cardRef.minutesItem);
+                bAm = centreInCard(cardRef.ampmItem);
+                bColon = centreInCard(cardRef.colonItem);
+                bDiv = centreInCard(cardRef.dividerItem);
+                bDivH = cardRef.dividerItem.height;
+                bMonth = centreInCard(cardRef.monthItem);
+                bDay = centreInCard(cardRef.dayItem);
+                bWeek = centreInCard(cardRef.weekdayItem);
+            }
+            Component.onCompleted: Qt.callLater(measure)
 
-            function lerp(a, b, t) { return a + (b - a) * t; }
+            readonly property real bigPx: idleRef.hoursItem.font.pixelSize
+            readonly property real wideDigitPx: cardRef.hoursItem.font.pixelSize
+            readonly property real bigAmPx: idleRef.ampmItem.font.pixelSize
+            readonly property real wideAmPx: cardRef.ampmItem.font.pixelSize
 
+            // Caelestia's desktop clock shadow (enabled, opacity 0.7, blur 0.4).
             layer.enabled: true
             layer.effect: MultiEffect {
-                shadowEnabled: true; shadowColor: "black"; shadowBlur: 1.0
-                shadowOpacity: 0.9 * (1 - root.morph * 0.85); shadowVerticalOffset: 5; autoPaddingEnabled: true
+                shadowEnabled: true; shadowColor: "black"; shadowOpacity: 0.7; shadowBlur: 0.4
+                autoPaddingEnabled: true
             }
 
             ClockPart {
                 id: hours
                 text: "07"
                 colour: root.cPrimary
-                size: 150
-                cx: clock.lerp(clock.bigH.x, clock.smallH.x, root.morph)
-                cy: clock.lerp(clock.bigH.y, clock.smallH.y, root.morph)
-                s: clock.lerp(1, 96 / 150, root.morph)
-                fontFamily: root.sans
-            }
-            ClockPart {
-                id: ampm
-                text: "AM"
-                colour: root.cOnSurfaceVariant
-                size: 24
-                cx: clock.lerp(clock.bigAm.x, clock.smallAm.x, root.morph)
-                cy: clock.lerp(clock.bigAm.y, clock.smallAm.y, root.morph)
-                s: clock.lerp(1, 34 / 24, root.morph)
-                fontFamily: root.sans
-                stagger: 30
+                fontFamily: root.clockFont
+                size: clock.bigPx
+                weight: Math.round(root.lerp(Font.Black, Font.Bold, root.morph))
+                cx: root.lerp(clock.aH.x, clock.bH.x, root.morph)
+                cy: root.lerp(clock.aH.y, clock.bH.y, root.morph)
+                s: root.lerp(1, clock.wideDigitPx / clock.bigPx, root.morph)
             }
             ClockPart {
                 id: minutes
                 text: "35"
-                colour: root.cOnSurface
-                size: 150
-                cx: clock.lerp(clock.bigM.x, clock.smallM.x, root.morph)
-                cy: clock.lerp(clock.bigM.y, clock.smallM.y, root.morph)
-                s: clock.lerp(1, 96 / 150, root.morph)
-                fontFamily: root.sans
+                colour: root.cSecondary
+                fontFamily: root.clockFont
+                size: clock.bigPx
+                weight: Math.round(root.lerp(Font.Black, Font.Bold, root.morph))
+                cx: root.lerp(clock.aM.x, clock.bM.x, root.morph)
+                cy: root.lerp(clock.aM.y, clock.bM.y, root.morph)
+                s: root.lerp(1, clock.wideDigitPx / clock.bigPx, root.morph)
             }
+            ClockPart {
+                id: ampm
+                text: "AM"
+                colour: root.cSecondary
+                fontFamily: root.caeSans
+                size: clock.bigAmPx
+                stagger: 30
+                opacity: 0.8 + 0.2 * root.morph
+                weight: Font.Bold
+                cx: root.lerp(clock.aAm.x, clock.bAm.x, root.morph)
+                cy: root.lerp(clock.aAm.y, clock.bAm.y, root.morph)
+                s: root.lerp(1, clock.wideAmPx / clock.bigAmPx, root.morph)
+            }
+
+            // Stacked clock's date pill; slides toward the date column and folds away.
+            Rectangle {
+                id: pill
+                width: idleRef.pillItem.width
+                height: idleRef.pillItem.height
+                x: root.lerp(clock.aPill.x, clock.bDay.x, root.morph) - width / 2
+                y: root.lerp(clock.aPill.y, clock.bDay.y, root.morph) - height / 2
+                radius: height / 2
+                color: Qt.alpha(root.cPrimary, 0.14)
+                border.width: 1
+                border.color: Qt.alpha(root.cPrimary, 0.25)
+                opacity: root.pillP * Math.max(0, 1 - root.morph * 2.2)
+                scale: (0.7 + 0.3 * root.pillP) * (1 - 0.5 * root.morph)
+                Text {
+                    anchors.centerIn: parent
+                    text: "MON, NOV 23"
+                    font.family: root.caeSans
+                    font.pixelSize: 14 * 2.0 * 96 / 72
+                    font.letterSpacing: 2
+                    font.weight: Font.Bold
+                    color: root.cPrimary
+                }
+            }
+
+            // Wide clock's colon, divider and date column, unfolding in the card.
             Text {
-                x: clock.smallColon.x - width / 2
-                y: clock.smallColon.y - height / 2
+                x: clock.bColon.x - width / 2
+                y: clock.bColon.y - height / 2
                 text: ":"
-                font.family: root.sans; font.pixelSize: 96; font.weight: Font.Bold
-                color: root.cOnSurface
-                opacity: Math.max(0, (root.morph - 0.75) * 4)
-                scale: 0.6 + 0.4 * opacity
+                font.family: root.clockFont
+                font.pixelSize: clock.wideDigitPx
+                color: root.cTertiary
+                opacity: 0.8 * Math.min(1, root.wideP * 1.5)
+                scale: 0.3 + 0.7 * root.wideP
+            }
+            Rectangle {
+                x: clock.bDiv.x - width / 2
+                y: clock.bDiv.y - height / 2
+                width: 4 * 0.92
+                height: clock.bDivH * root.wideP
+                radius: width / 2
+                color: root.cPrimary
+                opacity: 0.7 * Math.min(1, root.wideP * 2)
+            }
+            FlowText {
+                id: wMonth
+                x: clock.bMonth.x - width / 2; y: clock.bMonth.y - height / 2
+                text: "NOVEMBER"; colour: root.cSecondary; stagger: 22; rise: 10
+                font.family: root.caeSans; font.pixelSize: 16 * 0.92 * 96 / 72; font.letterSpacing: 4; font.weight: Font.Bold
+            }
+            FlowText {
+                id: wDay
+                x: clock.bDay.x - width / 2; y: clock.bDay.y - height / 2
+                text: "23"; colour: root.cPrimary; stagger: 40; rise: 14
+                font.family: root.caeSans; font.pixelSize: 28 * 0.92 * 96 / 72; font.letterSpacing: 2; font.weight: Font.Medium
+            }
+            FlowText {
+                id: wWeek
+                x: clock.bWeek.x - width / 2; y: clock.bWeek.y - height / 2
+                text: "Monday"; colour: root.cSecondary; stagger: 24; rise: 10
+                opacity: 0.9
+                font.family: root.caeSans; font.pixelSize: 16 * 0.92 * 96 / 72; font.letterSpacing: 2
             }
         }
     }
@@ -406,8 +473,8 @@ Item {
         ScriptAction { script: title.shown = true }
         PauseAnimation { duration: 3200 }   // stars float while the system finishes loading
 
-        // Boot -> lock screen: the logo winds back into the centre and the
-        // wallpaper opens out of that same point; the clock grows there.
+        // Boot -> lock screen: the logo winds back into its centre, the wallpaper
+        // opens out of that same point, and Caelestia's clock grows there.
         ParallelAnimation {
             ScriptAction { script: title.shown = false }
             NumberAnimation { target: root; property: "logoSpin"; from: 0; to: -200; duration: 650; easing.type: Easing.InCubic }
@@ -422,13 +489,13 @@ Item {
             SequentialAnimation {
                 PauseAnimation { duration: 560 }
                 ScriptAction { script: hours.shown = true }
-                PauseAnimation { duration: 90 }
-                ScriptAction { script: ampm.shown = true }
-                PauseAnimation { duration: 90 }
+                PauseAnimation { duration: 110 }
                 ScriptAction { script: minutes.shown = true }
-                PauseAnimation { duration: 200 }
-                ScriptAction { script: date.shown = true }
-                PauseAnimation { duration: 250 }
+                PauseAnimation { duration: 140 }
+                ScriptAction { script: ampm.shown = true }
+                PauseAnimation { duration: 60 }
+                NumberAnimation { target: root; property: "pillP"; from: 0; to: 1; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+                PauseAnimation { duration: 150 }
                 NumberAnimation { target: prompt; property: "p"; from: 0; to: 1; duration: 450; easing.type: Easing.OutCubic }
             }
         }
@@ -436,21 +503,31 @@ Item {
         PauseAnimation { duration: 1700 }   // sitting on the lock screen
 
         // A key is pressed: the background softens, the card opens around the
-        // clock and the clock settles into its place at the top of the card.
+        // clock, the clock settles into the card and unfolds into the wide layout.
         ScriptAction { script: clock.measure() }
         ParallelAnimation {
             NumberAnimation { target: prompt; property: "p"; to: 0; duration: 200; easing.type: Easing.InCubic }
             NumberAnimation { target: root; property: "bgBlur"; from: 0; to: 0.5; duration: 450; easing.type: Easing.OutCubic }
-            NumberAnimation { target: root; property: "morph"; from: 0; to: 1; duration: 750; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
+            NumberAnimation { target: root; property: "morph"; from: 0; to: 1; duration: 800; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
             NumberAnimation { target: root; property: "cardP"; from: 0; to: 1; duration: 600; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
             SequentialAnimation {
-                PauseAnimation { duration: 140 }
-                ScriptAction { script: root.popCard() }
+                PauseAnimation { duration: 420 }
+                ParallelAnimation {
+                    NumberAnimation { target: root; property: "wideP"; from: 0; to: 1; duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1.0, 1, 1] }
+                    SequentialAnimation {
+                        PauseAnimation { duration: 80 }
+                        ScriptAction { script: wMonth.shown = true }
+                        PauseAnimation { duration: 70 }
+                        ScriptAction { script: wDay.shown = true }
+                        PauseAnimation { duration: 70 }
+                        ScriptAction { script: wWeek.shown = true }
+                    }
+                }
             }
         }
 
         // Typing the password.
-        PauseAnimation { duration: 700 }
+        PauseAnimation { duration: 500 }
         ScriptAction { script: root.typed = 1 }
         PauseAnimation { duration: 150 }
         ScriptAction { script: root.typed = 2 }

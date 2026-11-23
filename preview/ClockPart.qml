@@ -11,6 +11,7 @@ Item {
     property alias shown: flow.shown
     property alias stagger: flow.stagger
     property int size: 150
+    property int weight: Font.Bold
     property string fontFamily
     property real cx: 0
     property real cy: 0
@@ -28,6 +29,6 @@ Item {
         rise: part.size * 0.25
         font.family: part.fontFamily
         font.pixelSize: part.size
-        font.weight: Font.Bold
+        font.weight: part.weight
     }
 }
