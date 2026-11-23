@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(qmlrender LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 REQUIRED COMPONENTS Gui Quick OpenGL)
+add_executable(qmlrender main.cpp)
+target_link_libraries(qmlrender PRIVATE Qt6::Gui Qt6::Quick Qt6::OpenGL)
