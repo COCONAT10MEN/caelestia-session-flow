@@ -104,7 +104,7 @@ SessionFlowEffect::SessionFlowEffect()
             m_opacity = 0.0;
             m_revealing = false;
             m_greeterSeenValid = false;
-            endBootQuiet();
+            endBootQuiet(true);
             startUnlock();
         }
     });
@@ -156,7 +156,7 @@ void SessionFlowEffect::bootQuiet()
     qWarning("caelestia-session-flow: boot: cursor hidden");
 }
 
-void SessionFlowEffect::endBootQuiet()
+void SessionFlowEffect::endBootQuiet(bool deferFeedback)
 {
     if (m_cursorHidden) {
         effects->showCursor();
@@ -164,15 +164,24 @@ void SessionFlowEffect::endBootQuiet()
     }
     disconnect(m_mouseWatch);
     if (m_feedbackUnloaded) {
-        effects->loadEffect(QStringLiteral("startupfeedback"));
         m_feedbackUnloaded = false;
-        qWarning("caelestia-session-flow: launch feedback back on");
+        // Loading an effect plugin stalls KWin for a moment: never during the unlock
+        // animation, only once it's over.
+        auto reload = []() {
+            effects->loadEffect(QStringLiteral("startupfeedback"));
+            qWarning("caelestia-session-flow: launch feedback back on");
+        };
+        if (deferFeedback) {
+            QTimer::singleShot(2000, this, reload);
+        } else {
+            reload();
+        }
     }
 }
 
 SessionFlowEffect::~SessionFlowEffect()
 {
-    endBootQuiet();
+    endBootQuiet(false);
     if (m_escapeGuard && input()) {
         input()->uninstallInputEventFilter(m_escapeGuard.get());
     }
@@ -263,6 +272,10 @@ EffectWindow *SessionFlowEffect::lockWindow() const
 
 static constexpr auto s_unlockDuration = 650ms;
 static constexpr auto s_ghostDuration = 420ms;
+// Hold the lock screen's last frame this long first: the first unlocked frame is where
+// KWin does its one-off work on the windows it hasn't drawn while locked, so that happens
+// while nothing moves.
+static constexpr auto s_unlockHold = 80ms;
 
 static qreal easeOutExpo(qreal t)
 {
@@ -278,13 +291,15 @@ void SessionFlowEffect::startUnlock()
     }
     m_unlocking = true;
     m_unlockStart = std::chrono::steady_clock::now();
+    m_lastUnlockFrame = {};
     qWarning("caelestia-session-flow: unlock animation (lock window kept: %s)", m_lockGhostWindow ? "yes" : "no");
     effects->addRepaintFull();
 }
 
 qreal SessionFlowEffect::unlockProgress() const
 {
-    return std::min<qreal>(1.0, std::chrono::duration<qreal>(std::chrono::steady_clock::now() - m_unlockStart) / s_unlockDuration);
+    const auto elapsed = std::chrono::steady_clock::now() - m_unlockStart - s_unlockHold;
+    return std::clamp<qreal>(std::chrono::duration<qreal>(elapsed) / s_unlockDuration, 0.0, 1.0);
 }
 
 void SessionFlowEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
@@ -298,10 +313,10 @@ void SessionFlowEffect::prePaintWindow(RenderView *view, EffectWindow *w, Window
 bool SessionFlowEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
     if (m_unlocking) {
-        const auto elapsed = std::chrono::steady_clock::now() - m_unlockStart;
+        const auto elapsed = std::chrono::steady_clock::now() - m_unlockStart - s_unlockHold;
         if (w == m_lockGhostWindow) {
             // The lock screen fades away on top...
-            const qreal g = std::min<qreal>(1.0, std::chrono::duration<qreal>(elapsed) / s_ghostDuration);
+            const qreal g = std::clamp<qreal>(std::chrono::duration<qreal>(elapsed) / s_ghostDuration, 0.0, 1.0);
             data.multiplyOpacity(1.0 - g * g);
         } else if (!w->isDesktop() && !w->isLockScreen()) {
             // ...while windows and panels grow in from the middle of their screen.
@@ -393,7 +408,19 @@ bool SessionFlowEffect::paintScreen(const RenderTarget &renderTarget, const Rend
 void SessionFlowEffect::postPaintScreen()
 {
     effects->postPaintScreen();
-    if (m_unlocking && unlockProgress() >= 1.0 && std::chrono::steady_clock::now() - m_unlockStart >= s_ghostDuration) {
+    if (m_unlocking) {
+        // Log any slow frame during the unlock animation, so a hitch can be traced.
+        const auto now = std::chrono::steady_clock::now();
+        if (m_lastUnlockFrame.time_since_epoch().count() != 0) {
+            const auto gap = std::chrono::duration_cast<std::chrono::milliseconds>(now - m_lastUnlockFrame).count();
+            if (gap > 40) {
+                qWarning("caelestia-session-flow: unlock: slow frame %lld ms at +%lld ms", (long long)gap,
+                         (long long)std::chrono::duration_cast<std::chrono::milliseconds>(now - m_unlockStart).count());
+            }
+        }
+        m_lastUnlockFrame = now;
+    }
+    if (m_unlocking && unlockProgress() >= 1.0 && std::chrono::steady_clock::now() - m_unlockStart >= s_ghostDuration + s_unlockHold) {
         m_unlocking = false;
         m_lockGhost = EffectWindowDeletedRef();
         m_lockGhostWindow = nullptr;

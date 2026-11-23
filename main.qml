@@ -44,6 +44,13 @@ Scope {
         }
     }
 
+    // At boot, Caelestia's shell waits for the boot logo's intro (systemd drop-in).
+    Process {
+        running: true
+        command: ["python3", "-I", root.pluginDir + "/patch.py", "apply-systemd"]
+        stdout: StdioCollector { onStreamFinished: root.report("boot start order", text) }
+    }
+
     // "Lock on start" is only for the boot login (the system part turns it on just
     // before KDE starts). KWin has read it by now, so turn it off again.
     Process {

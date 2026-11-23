@@ -94,6 +94,13 @@ Item {
         ScriptAction { script: logo.play = true }
         PauseAnimation { duration: 2150 }
         ScriptAction { script: ui.bootGateOpen = true }
+        PauseAnimation { duration: 200 }
+        // Caelestia's shell waits for this before it starts loading (wait-for-intro.sh),
+        // so its start-up can't make the logo stutter.
+        ScriptAction {
+            script: if (!ui.testMode)
+                readySignal.connectSource("sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\" && touch \"$d/intro-done\"'")
+        }
     }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
 

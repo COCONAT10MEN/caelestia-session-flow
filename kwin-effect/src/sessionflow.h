@@ -60,6 +60,7 @@ private:
     qreal unlockProgress() const;
     bool m_unlocking = false;
     std::chrono::steady_clock::time_point m_unlockStart;
+    std::chrono::steady_clock::time_point m_lastUnlockFrame;
     EffectWindowDeletedRef m_lockGhost;
     EffectWindow *m_lockGhostWindow = nullptr;
 
@@ -69,7 +70,7 @@ private:
     // Boot: no cursor and no launch feedback (the bouncing icon by the cursor) until the
     // lock screen has opened and the mouse moves / until unlock.
     void bootQuiet();
-    void endBootQuiet();
+    void endBootQuiet(bool deferFeedback);
     bool m_cursorHidden = false;
     bool m_feedbackUnloaded = false;
     QMetaObject::Connection m_mouseWatch;
