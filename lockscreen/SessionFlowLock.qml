@@ -34,6 +34,8 @@ Item {
     property string clockFont: "Rubik"
     property string caeSans: ""
     readonly property string cardSans: "Noto Sans"
+    // Caelestia ships Google Sans Flex in its shell package (contents/fonts).
+    FontLoader { id: sansFlex; source: Qt.resolvedUrl("../../fonts/GoogleSansFlex.ttf") }
     readonly property string icons: "Material Symbols Rounded"
     property bool use12h: Qt.locale().timeFormat(Locale.ShortFormat).toLowerCase().indexOf("a") !== -1
 
@@ -56,7 +58,7 @@ Item {
     readonly property bool wallReady: wallpaperIsVideo ? video.playbackState === MediaPlayer.PlayingState && video.position > 0
                                                        : (wallImage.status === Image.Ready || wallpaperPath === "")
     readonly property bool ready: dataReady && wallReady && fontsReady
-    readonly property bool fontsReady: true
+    readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
 
     property real revealR: 0
     property real wallZoom: 1.0
@@ -237,7 +239,7 @@ Item {
             stagger: 40
             outDuration: 220
             rise: 22
-            font.family: "Google Sans Flex"
+            font.family: sansFlex.status === FontLoader.Ready ? sansFlex.font.family : "Noto Sans"
             font.pixelSize: 58
             font.weight: Font.DemiBold
             font.variableAxes: ({ "wdth": 110 })
@@ -659,6 +661,12 @@ Item {
         onSucceeded: exitAnim.restart()
     }
 
+    P5.DataSource {
+        id: readySignal
+        engine: "executable"
+        onNewData: source => disconnectSource(source)
+    }
+
     SessionManagement {
         id: sessionManagement
         onAboutToSuspend: passwordInput.text = ""
@@ -701,7 +709,8 @@ Item {
     onReadyChanged: if (ready && phase === "starting") start()
     function start(): void {
         // Tell the session-flow KWin effect we are fully drawn so it can hand over.
-        if (ui.Window.window) ui.Window.window.title = "csf-ready";
+        if (!ui.testMode)
+            readySignal.connectSource("sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\" && touch \"$d/greeter-ready\"'");
         clock.measure();
         if (ui.bootMode) {
             ui.phase = "boot";
@@ -715,8 +724,9 @@ Item {
 
     SequentialAnimation {
         id: bootIn
-        // The boot splash left the logo and title on screen; give it a beat, then open up.
-        PauseAnimation { duration: 250 }
+        // The boot splash left the logo and title on screen; let the KWin effect hand
+        // over to us (250 ms), give it a beat, then open up.
+        PauseAnimation { duration: 450 }
         ParallelAnimation {
             ScriptAction { script: title.shown = false }
             NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 650; easing.type: Easing.InCubic }
@@ -738,6 +748,7 @@ Item {
 
     SequentialAnimation {
         id: lockIn
+        PauseAnimation { duration: 280 }
         ScriptAction { script: ui.clockIn() }
     }
 

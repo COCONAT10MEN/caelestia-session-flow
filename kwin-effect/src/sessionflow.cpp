@@ -12,7 +12,9 @@
 #include <KConfig>
 #include <KConfigGroup>
 
+#include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -50,10 +52,15 @@ static QString lockWallpaperPath()
 
 SessionFlowEffect::SessionFlowEffect()
 {
-    loadCurtainImage();
+    // Loaded while already locked = KWin is starting a session locked (boot): hold the
+    // boot splash's last frame. Otherwise hold the lock screen's first look.
+    loadCurtainImage(effects->isScreenLocked());
 
     connect(effects, &EffectsHandler::screenLockingChanged, this, [this](bool locked) {
         if (locked) {
+            if (m_bootImage) {
+                loadCurtainImage(false);
+            }
             cover();
         } else {
             // Unlocked: get out of the way at once (the reveal animation comes later).
@@ -82,45 +89,61 @@ int SessionFlowEffect::requestedEffectChainPosition() const
     return 99;
 }
 
-void SessionFlowEffect::loadCurtainImage()
+void SessionFlowEffect::loadCurtainImage(bool boot)
 {
-    const QString path = lockWallpaperPath();
-    QImage src(path);
     QSize target(1920, 1080);
     const auto screens = effects->screens();
-    for (const auto *s : screens) {
-        if (s->geometry().width() * s->geometry().height() > target.width() * target.height()) {
-            target = s->geometry().size();
-        }
-    }
     if (!screens.isEmpty()) {
         target = screens.first()->geometry().size();
     }
 
+    m_bootImage = false;
+    if (boot) {
+        // Rendered by the Caelestia plugin with the same QML the lock screen draws.
+        const QImage frame(QDir::homePath() + QStringLiteral("/.cache/caelestia-session-flow/boot-frame.png"));
+        if (!frame.isNull()) {
+            QImage out(target, QImage::Format_ARGB32_Premultiplied);
+            out.fill(Qt::black);
+            QPainter p(&out);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            const QSize fit = frame.size().scaled(target, Qt::KeepAspectRatio);
+            p.drawImage(QRect(QPoint((target.width() - fit.width()) / 2, (target.height() - fit.height()) / 2), fit), frame);
+            p.end();
+            m_image = out;
+            m_texture.reset();
+            m_bootImage = true;
+            qWarning("caelestia-session-flow: boot curtain (%dx%d)", target.width(), target.height());
+            return;
+        }
+    }
+
+    // The lock screen's first look: the wallpaper with its 30% black dimming.
+    const QString path = lockWallpaperPath();
+    const QImage src(path);
     QImage out(target, QImage::Format_ARGB32_Premultiplied);
-    const QColor surface = schemeSurface();
-    out.fill(surface);
+    out.fill(schemeSurface());
     if (!src.isNull()) {
-        // Cover-crop to the screen, then a cheap wide blur (down and back up),
-        // close to the lock screen's FastBlur(64) first frame.
         QImage cover = src.scaled(target, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
         cover = cover.copy((cover.width() - target.width()) / 2, (cover.height() - target.height()) / 2, target.width(), target.height());
-        QImage small = cover.scaled(target / 24, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        small = small.scaled(target / 8, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         QPainter p(&out);
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-        p.drawImage(QRect(QPoint(), target), small);
-        QColor tint = surface;
-        tint.setAlphaF(0.45);
-        p.fillRect(QRect(QPoint(), target), tint);
+        p.drawImage(0, 0, cover);
+        p.fillRect(QRect(QPoint(), target), QColor(0, 0, 0, 77));
     }
     m_image = out;
     m_texture.reset();
-    qWarning("caelestia-session-flow: curtain from '%s' (%dx%d)", qPrintable(path), target.width(), target.height());
+    qWarning("caelestia-session-flow: lock curtain from '%s' (%dx%d)", qPrintable(path), target.width(), target.height());
+}
+
+// The lock screen touches this file once it is fully loaded and drawn.
+static QString readyFile()
+{
+    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    return (runtime.isEmpty() ? QDir::tempPath() : runtime) + QStringLiteral("/caelestia-session-flow/greeter-ready");
 }
 
 void SessionFlowEffect::cover()
 {
+    m_coverTime = QDateTime::currentDateTime().addSecs(-1);
     m_opacity = 1.0;
     m_revealing = false;
     m_greeterSeenValid = false;
@@ -156,8 +179,14 @@ void SessionFlowEffect::prePaintScreen(ScreenPrePaintData &data)
                 m_greeterSeen = now;
                 m_greeterSeenValid = true;
             }
-            if (w->caption().contains(QLatin1String("csf-ready")) || now - m_greeterSeen > 450ms) {
-                startReveal(300ms);
+            // Our lock screen sets this title once everything is loaded and drawn.
+            // Anything else gets a grace period, then is shown anyway.
+            const QFileInfo marker(readyFile());
+            const bool ready = w->caption().contains(QLatin1String("csf-ready"))
+                || (marker.exists() && marker.lastModified() >= m_coverTime);
+            if (ready || now - m_greeterSeen > 2500ms) {
+                qWarning("caelestia-session-flow: handing over to the lock screen (%s)", ready ? "ready" : "timeout");
+                startReveal(ready ? 250ms : 300ms);
             }
         }
     }

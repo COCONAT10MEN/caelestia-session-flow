@@ -5,6 +5,7 @@
 #include "effect/effect.h"
 
 #include <QColor>
+#include <QDateTime>
 #include <QImage>
 #include <chrono>
 #include <memory>
@@ -36,7 +37,7 @@ public:
 private:
     void cover();
     void startReveal(std::chrono::milliseconds duration);
-    void loadCurtainImage();
+    void loadCurtainImage(bool boot);
     EffectWindow *lockWindow() const;
 
     QImage m_image;
@@ -47,6 +48,8 @@ private:
     std::chrono::milliseconds m_revealDuration{350};
     std::chrono::steady_clock::time_point m_greeterSeen;
     bool m_greeterSeenValid = false;
+    bool m_bootImage = false;
+    QDateTime m_coverTime;
 };
 
 } // namespace KWin
