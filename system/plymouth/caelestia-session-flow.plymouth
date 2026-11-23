@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Caelestia Session Flow
+Description=Caelestia's logo intro, ending on the frame the lock screen starts from
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/caelestia-session-flow
+ScriptFile=/usr/share/plymouth/themes/caelestia-session-flow/caelestia-session-flow.script

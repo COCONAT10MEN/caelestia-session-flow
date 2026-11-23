@@ -1,0 +1,34 @@
+# Caelestia Session Flow boot splash.
+# Plays Caelestia's logo intro once (frames rendered from the same QML the lock screen
+# uses) and then holds its last frame. The lock screen starts from that exact frame, so
+# the hand-over is invisible. Frames are 800x480, centred 50px above the middle at 1080p.
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+count = FRAME_COUNT;
+for (i = 0; i < count; i++)
+    frames[i] = Image("intro-" + i + ".png");
+
+scale = Window.GetHeight() / 1080;
+for (i = 0; i < count; i++)
+    if (scale != 1) frames[i] = frames[i].Scale(800 * scale, 480 * scale);
+
+sprite = Sprite();
+sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 400 * scale);
+sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 290 * scale);
+
+# Boot plays the intro; shutdown and reboot just show the finished logo.
+if (Plymouth.GetMode() == "boot")
+    tick = 0;
+else
+    tick = 100000;
+
+fun refresh_callback ()
+{
+    f = Math.Int(tick * 30 / 50);
+    if (f >= count) f = count - 1;
+    sprite.SetImage(frames[f]);
+    tick++;
+}
+Plymouth.SetRefreshFunction(refresh_callback);

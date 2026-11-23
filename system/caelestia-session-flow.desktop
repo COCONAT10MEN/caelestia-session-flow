@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Plasma (Caelestia, starts locked)
+Comment=Boot login for Caelestia Session Flow: Plasma starts behind the lock screen
+Exec=/usr/lib/caelestia-session-flow/start-locked
+TryExec=/usr/bin/startplasma-wayland
+DesktopNames=KDE
+Type=Application
+NoDisplay=true
