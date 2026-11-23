@@ -10,6 +10,11 @@ done
 [ -n "$r" ] || exit 0
 out="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-session-flow"
 mkdir -p "$out"
+# Nothing changed since the last frame? Then there is nothing to do.
+scheme="$HOME/.local/state/caelestia/scheme.json"
+if [ -s "$out/boot-frame.png" ] && [ "$out/boot-frame.png" -nt "$scheme" ] && [ "$out/boot-frame.png" -nt "$dir/boot/BootFrame.qml" ]; then
+    exit 0
+fi
 tmp="$(mktemp -d)" || exit 1
 trap 'rm -rf -- "$tmp"' EXIT
 QML_XHR_ALLOW_FILE_READ=1 "$r" "$dir/boot/BootFrame.qml" 1920 1080 1 1 "$tmp" --home="$HOME" >/dev/null 2>&1 \
