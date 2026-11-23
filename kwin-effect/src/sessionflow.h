@@ -59,6 +59,10 @@ private:
     void startUnlock();
     qreal unlockProgress() const;
     bool m_unlocking = false;
+    // Caelestia's shell brings its own frame and bar in after an unlock (its Session
+    // Flow intro): leave its panel window alone and hold the app windows back a little.
+    bool m_shellIntro = false;
+    std::chrono::milliseconds m_windowsHold{80};
     std::chrono::steady_clock::time_point m_unlockStart;
     std::chrono::steady_clock::time_point m_lastUnlockFrame;
     EffectWindowDeletedRef m_lockGhost;

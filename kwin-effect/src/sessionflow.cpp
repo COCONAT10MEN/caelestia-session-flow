@@ -85,6 +85,32 @@ public:
     }
 };
 
+static QString runtimeMarker(const char *name)
+{
+    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    return (runtime.isEmpty() ? QDir::tempPath() : runtime) + QStringLiteral("/caelestia-session-flow/") + QLatin1String(name);
+}
+
+// Tells Caelestia's shell whether the screen is locked ("locked" / "unlocked"), so it can
+// put its frame, bar and desktop widgets away while locked and bring them back in order
+// after unlocking. The shell watches this file (inotify), nothing polls it.
+// Test KWins (tests/nested.sh) point this elsewhere, so they never touch the real shell.
+static QString shellStateFile(const char *name)
+{
+    const QString dir = qEnvironmentVariable("CSF_SHELL_STATE_DIR");
+    return dir.isEmpty() ? runtimeMarker(name) : dir + QLatin1Char('/') + QLatin1String(name);
+}
+
+static void writeSessionState(bool locked)
+{
+    const QString path = shellStateFile("session-state");
+    QDir().mkpath(QFileInfo(path).path());
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        f.write(locked ? QByteArrayLiteral("locked\n") : QByteArrayLiteral("unlocked\n"));
+    }
+}
+
 SessionFlowEffect::SessionFlowEffect()
 {
     m_escapeGuard = std::make_unique<EscapeGuard>();
@@ -94,7 +120,10 @@ SessionFlowEffect::SessionFlowEffect()
     // boot splash's last frame. Otherwise hold the lock screen's first look.
     loadCurtainImage(effects->isScreenLocked());
 
+    writeSessionState(effects->isScreenLocked());
+
     connect(effects, &EffectsHandler::screenLockingChanged, this, [this](bool locked) {
+        writeSessionState(locked);
         if (locked) {
             if (m_bootImage) {
                 loadCurtainImage(false);
@@ -124,12 +153,6 @@ SessionFlowEffect::SessionFlowEffect()
             bootQuiet();
         }
     }
-}
-
-static QString runtimeMarker(const char *name)
-{
-    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    return (runtime.isEmpty() ? QDir::tempPath() : runtime) + QStringLiteral("/caelestia-session-flow/") + QLatin1String(name);
 }
 
 void SessionFlowEffect::bootQuiet()
@@ -181,6 +204,8 @@ void SessionFlowEffect::endBootQuiet(bool deferFeedback)
 
 SessionFlowEffect::~SessionFlowEffect()
 {
+    // Never leave the shell thinking the screen is still locked.
+    writeSessionState(false);
     endBootQuiet(false);
     if (m_escapeGuard && input()) {
         input()->uninstallInputEventFilter(m_escapeGuard.get());
@@ -276,6 +301,9 @@ static constexpr auto s_ghostDuration = 420ms;
 // KWin does its one-off work on the windows it hasn't drawn while locked, so that happens
 // while nothing moves.
 static constexpr auto s_unlockHold = 80ms;
+// With the shell's intro, the app windows grow in together with the frame, after the
+// desktop's icons and widgets have started popping in.
+static constexpr auto s_windowsHoldShellIntro = 240ms;
 
 static qreal easeOutExpo(qreal t)
 {
@@ -292,13 +320,15 @@ void SessionFlowEffect::startUnlock()
     m_unlocking = true;
     m_unlockStart = std::chrono::steady_clock::now();
     m_lastUnlockFrame = {};
-    qWarning("caelestia-session-flow: unlock animation (lock window kept: %s)", m_lockGhostWindow ? "yes" : "no");
+    m_shellIntro = QFileInfo::exists(shellStateFile("shell-intro"));
+    m_windowsHold = m_shellIntro ? std::chrono::duration_cast<std::chrono::milliseconds>(s_windowsHoldShellIntro) : std::chrono::duration_cast<std::chrono::milliseconds>(s_unlockHold);
+    qWarning("caelestia-session-flow: unlock animation (lock window kept: %s, shell intro: %s)", m_lockGhostWindow ? "yes" : "no", m_shellIntro ? "yes" : "no");
     effects->addRepaintFull();
 }
 
 qreal SessionFlowEffect::unlockProgress() const
 {
-    const auto elapsed = std::chrono::steady_clock::now() - m_unlockStart - s_unlockHold;
+    const auto elapsed = std::chrono::steady_clock::now() - m_unlockStart - m_windowsHold;
     return std::clamp<qreal>(std::chrono::duration<qreal>(elapsed) / s_unlockDuration, 0.0, 1.0);
 }
 
@@ -318,7 +348,7 @@ bool SessionFlowEffect::paintWindow(const RenderTarget &renderTarget, const Rend
             // The lock screen fades away on top...
             const qreal g = std::clamp<qreal>(std::chrono::duration<qreal>(elapsed) / s_ghostDuration, 0.0, 1.0);
             data.multiplyOpacity(1.0 - g * g);
-        } else if (!w->isDesktop() && !w->isLockScreen()) {
+        } else if (!w->isDesktop() && !w->isLockScreen() && !(m_shellIntro && w->isDock())) {
             // ...while windows and panels grow in from the middle of their screen.
             // The wallpaper (desktop) stays put, so it reads as one continuous picture.
             const qreal t = easeOutExpo(unlockProgress());

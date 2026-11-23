@@ -12,6 +12,8 @@ revert: puts the original LockScreen.qml back and removes session-flow/.
 
 It also turns the shell's session-menu "Log out" button into "lock": the lock screen is
 the login screen now, so logging out goes back to it while KDE and your apps keep running.
+And it adds the unlock intro: while locked, the frame, the bar and the desktop's icons and
+widgets are put away; after unlocking they come back in order (shell/SessionFlowIntro.qml).
 
 Usage:
     patch.py apply  [lockscreen dir]   -> OK | PATCHED | FAILED: <reason>
@@ -125,31 +127,119 @@ def status(lock_dir):
 LOGOUT_STOCK = 'command: ["sh", "-c", "qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/null"]'
 LOGOUT_OURS = 'command: ["loginctl", "lock-session"] // ' + MARK + ': was ' + LOGOUT_STOCK.replace("command: ", "")
 
+# The unlock intro: while locked, the frame, the bar and the desktop's icons/widgets are
+# put away; after unlocking they come back in order (shell/SessionFlowIntro.qml).
+INTRO_EDITS = [
+    ("modules/drawers/ContentWindow.qml",
+     "    property real fsTransitionProg: hasFullscreen ? 1 : 0\n",
+     "    property real fsTransitionProg: (hasFullscreen || SessionFlowIntro.frameHidden) ? 1 : 0 // " + MARK + ": was hasFullscreen ? 1 : 0\n"),
+    ("modules/drawers/ContentWindow.qml",
+     "            fullscreen: root.hasFullscreen\n            Component.onCompleted: Visibilities.registerBar(root.screen, this)\n",
+     "            fullscreen: root.hasFullscreen || SessionFlowIntro.barHidden // " + MARK + ": was root.hasFullscreen\n            Component.onCompleted: Visibilities.registerBar(root.screen, this)\n"),
+    ("modules/background/desktopicons/IconTile.qml",
+     "    Component.onCompleted: appear = 1\n",
+     "    Component.onCompleted: appear = 1\n    SessionFlowPop { item: root } // " + MARK + "\n"),
+    ("modules/background/desktopicons/BigItem.qml",
+     "    Component.onCompleted: appear = 1\n",
+     "    Component.onCompleted: appear = 1\n    SessionFlowPop { item: root } // " + MARK + "\n"),
+]
+INTRO_FILES = [
+    ("shell/SessionFlowIntro.qml", "services/SessionFlowIntro.qml"),
+    ("shell/SessionFlowPop.qml", "modules/background/desktopicons/SessionFlowPop.qml"),
+]
+INTRO_MARKER = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", MARK, "shell-intro")
+
 
 def shell_file(shell_dir):
     return os.path.join(shell_dir, "modules", "session", "Content.qml")
 
 
+def _apply_edits(shell_dir, edits):
+    """All or nothing: every edit must be either applied already or apply cleanly."""
+    texts = {}
+    for rel, stock, ours in edits:
+        path = os.path.join(shell_dir, rel)
+        if path not in texts:
+            with open(path, encoding="utf-8") as f:
+                texts[path] = f.read()
+        text = texts[path]
+        if ours in text:
+            continue
+        if text.count(stock) != 1:
+            return "FAILED: " + rel + " changed in this Caelestia version"
+        texts[path] = text.replace(stock, ours)
+    changed = False
+    for path, text in texts.items():
+        with open(path, encoding="utf-8") as f:
+            if f.read() == text:
+                continue
+        write_atomic(path, text.encode("utf-8"))
+        changed = True
+    return "PATCHED" if changed else "OK"
+
+
+def _revert_edits(shell_dir, edits):
+    did = False
+    for rel, stock, ours in edits:
+        path = os.path.join(shell_dir, rel)
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        if ours in text:
+            write_atomic(path, text.replace(ours, stock).encode("utf-8"))
+            did = True
+    return did
+
+
 def apply_shell(shell_dir):
-    path = shell_file(shell_dir)
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    if LOGOUT_OURS in text:
-        return "OK"
-    if text.count(LOGOUT_STOCK) != 1:
-        return "FAILED: the Log out button changed in this Caelestia version"
-    write_atomic(path, text.replace(LOGOUT_STOCK, LOGOUT_OURS).encode("utf-8"))
-    return "PATCHED"
+    results = []
+    results.append(_apply_edits(shell_dir, [("modules/session/Content.qml", LOGOUT_STOCK, LOGOUT_OURS)]))
+
+    # The intro's own files first, so the edits never point at something missing.
+    intro_changed = False
+    for src, rel in INTRO_FILES:
+        dst = os.path.join(shell_dir, rel)
+        src = os.path.join(HERE, src)
+        if not os.path.isfile(dst) or not filecmp.cmp(src, dst, shallow=False):
+            with open(src, "rb") as f:
+                write_atomic(dst, f.read())
+            intro_changed = True
+    intro = _apply_edits(shell_dir, INTRO_EDITS)
+    if intro.startswith("FAILED"):
+        # Leave the shell exactly as Caelestia made it rather than half done.
+        _revert_edits(shell_dir, INTRO_EDITS)
+        for _, rel in INTRO_FILES:
+            try:
+                os.remove(os.path.join(shell_dir, rel))
+            except FileNotFoundError:
+                pass
+        results.append(intro)
+    elif intro_changed:
+        results.append("PATCHED")
+    else:
+        results.append(intro)
+
+    for r in results:
+        if r.startswith("FAILED"):
+            return r
+    return "PATCHED" if "PATCHED" in results else "OK"
 
 
 def revert_shell(shell_dir):
-    path = shell_file(shell_dir)
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    if LOGOUT_OURS not in text:
-        return "NOTHING"
-    write_atomic(path, text.replace(LOGOUT_OURS, LOGOUT_STOCK).encode("utf-8"))
-    return "REVERTED"
+    did = _revert_edits(shell_dir, [("modules/session/Content.qml", LOGOUT_STOCK, LOGOUT_OURS)])
+    did = _revert_edits(shell_dir, INTRO_EDITS) or did
+    for _, rel in INTRO_FILES:
+        path = os.path.join(shell_dir, rel)
+        if is_ours(path):
+            os.remove(path)
+            did = True
+    try:
+        os.remove(INTRO_MARKER)
+    except FileNotFoundError:
+        pass
+    return "REVERTED" if did else "NOTHING"
 
 
 DROPIN_DIR = os.path.expanduser("~/.config/systemd/user/caelestia-shell.service.d")

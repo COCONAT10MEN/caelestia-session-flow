@@ -28,6 +28,9 @@ start)
 #!/bin/sh
 export XDG_CONFIG_HOME="$n/config" XDG_DATA_HOME="$n/data"
 export QT_PLUGIN_PATH="$here/kwin-effect/build/bin:/usr/lib/qt6/plugins" QT_FORCE_STDERR_LOGGING=1
+# the lock state for the shell's unlock intro goes here, never to your real shell
+export CSF_SHELL_STATE_DIR="$n/shell-state"
+mkdir -p "\$CSF_SHELL_STATE_DIR"
 exec dbus-run-session -- kwin_wayland --socket wayland-csf --width 1600 --height 900 --lockscreen --no-global-shortcuts --no-kactivities --exit-with-session "sleep 600"
 EOS
     chmod +x "$n/run.sh"

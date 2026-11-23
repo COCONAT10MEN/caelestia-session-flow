@@ -333,7 +333,7 @@ Item {
             id: card
             x: 685; y: 140; width: 550; height: 800
             opacity: Math.min(1, ui.cardP * 2) * (1 - ui.exitP)
-            scale: (0.86 + 0.14 * ui.cardP) * (1 - 0.06 * ui.exitP)
+            scale: (0.86 + 0.14 * ui.cardP) * (1 - 0.1 * ui.exitP)
             visible: ui.cardP > 0
             transform: Translate { id: shake; x: 0 }
 
@@ -847,8 +847,10 @@ Item {
     SequentialAnimation {
         id: exitAnim
         ParallelAnimation {
-            NumberAnimation { target: ui; property: "exitP"; from: 0; to: 1; duration: 380; easing.type: Easing.InCubic }
-            NumberAnimation { target: ui; property: "bgBlur"; to: 0; duration: 380; easing.type: Easing.OutCubic }
+            // Starts moving the moment the password is accepted and settles softly, so
+            // the card visibly shrinks away instead of vanishing at the end.
+            NumberAnimation { target: ui; property: "exitP"; from: 0; to: 1; duration: 400; easing.type: Easing.OutCubic }
+            NumberAnimation { target: ui; property: "bgBlur"; to: 0; duration: 400; easing.type: Easing.OutCubic }
         }
         ScriptAction {
             script: {
