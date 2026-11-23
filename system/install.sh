@@ -42,6 +42,7 @@ install -Dm755 "$here/restore-stock.sh" /usr/lib/caelestia-session-flow/restore-
 
 echo "Installing the 'starts locked' session"
 install -Dm755 "$here/start-locked" /usr/lib/caelestia-session-flow/start-locked
+install -Dm755 "$here/wait-for-splash" /usr/lib/caelestia-session-flow/wait-for-splash
 install -Dm644 "$here/caelestia-session-flow.desktop" /usr/share/caelestia-session-flow/wayland-sessions/caelestia-session-flow.desktop
 
 echo "SDDM: automatic login, Wayland with KWin"
@@ -74,6 +75,8 @@ Conflicts=plymouth-quit.service
 OnFailure=plymouth-quit.service
 
 [Service]
+# Let the boot splash finish its intro first (at most 6 s).
+ExecStartPre=-/usr/lib/caelestia-session-flow/wait-for-splash
 ExecStartPre=-/usr/bin/plymouth deactivate
 ExecStartPost=-/bin/sh -c '(sleep 15; /usr/bin/plymouth quit --retain-splash) >/dev/null 2>&1 &'
 EOF

@@ -18,17 +18,39 @@ sprite = Sprite();
 sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 400 * scale);
 sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 290 * scale);
 
-# Boot plays the intro; shutdown and reboot just show the finished logo.
-if (Plymouth.GetMode() == "boot")
-    tick = 0;
-else
-    tick = 100000;
+# The NVIDIA driver takes the screen over ~1.3 s after the splash starts and the monitor
+# then blanks for a moment while it switches mode. Wait for that (2.6 s after the splash
+# starts, going by Plymouth's boot clock), then play the intro on a screen that is on.
+# sddm.service waits for the intro to finish before taking over.
+start = 2.6;
+elapsed = 0;
+ticks = 0;
+boot = Plymouth.GetMode() == "boot";
+
+fun progress_callback (duration, progress)
+{
+    elapsed = duration;
+}
+Plymouth.SetBootProgressFunction(progress_callback);
 
 fun refresh_callback ()
 {
-    f = Math.Int(tick * 30 / 50);
+    ticks++;
+    # Plymouth's clock if it gives us one, else 50 refreshes a second.
+    t = elapsed;
+    if (t < ticks / 50) t = ticks / 50;
+    if (!boot)
+        f = count - 1;
+    else if (t < start)
+        f = -1;
+    else
+        f = Math.Int((t - start) * 30);
     if (f >= count) f = count - 1;
-    sprite.SetImage(frames[f]);
-    tick++;
+    if (f < 0)
+        sprite.SetOpacity(0);
+    else {
+        sprite.SetOpacity(1);
+        sprite.SetImage(frames[f]);
+    }
 }
 Plymouth.SetRefreshFunction(refresh_callback);

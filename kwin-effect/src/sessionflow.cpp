@@ -218,12 +218,14 @@ EffectWindow *SessionFlowEffect::lockWindow() const
     return nullptr;
 }
 
-static constexpr auto s_unlockDuration = 560ms;
-static constexpr auto s_ghostDuration = 360ms;
+static constexpr auto s_unlockDuration = 650ms;
+static constexpr auto s_ghostDuration = 420ms;
 
 static qreal easeOutExpo(qreal t)
 {
-    return t >= 1.0 ? 1.0 : 1.0 - std::pow(2.0, -10.0 * t);
+    // ease-out cubic: clearly visible, settles softly
+    const qreal u = 1.0 - std::min<qreal>(1.0, t);
+    return 1.0 - u * u * u;
 }
 
 void SessionFlowEffect::startUnlock()
@@ -233,6 +235,7 @@ void SessionFlowEffect::startUnlock()
     }
     m_unlocking = true;
     m_unlockStart = std::chrono::steady_clock::now();
+    qWarning("caelestia-session-flow: unlock animation (lock window kept: %s)", m_lockGhostWindow ? "yes" : "no");
     effects->addRepaintFull();
 }
 
@@ -261,7 +264,7 @@ bool SessionFlowEffect::paintWindow(const RenderTarget &renderTarget, const Rend
             // ...while windows and panels grow in from the middle of their screen.
             // The wallpaper (desktop) stays put, so it reads as one continuous picture.
             const qreal t = easeOutExpo(unlockProgress());
-            const qreal s = 0.96 + 0.04 * t;
+            const qreal s = 0.94 + 0.06 * t;
             const auto *screen = w->screen();
             const QPointF c = screen ? QPointF(screen->geometry().center()) : QPointF(w->frameGeometry().center());
             const QPointF p = w->pos();
