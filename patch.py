@@ -37,12 +37,12 @@ DEFAULT_DIR = os.path.expanduser("~/.local/share/plasma/shells/caelestia.desktop
 
 
 def ours_files():
-    """Our QML for session-flow/: the lock screen plus the shared components."""
+    """Our files for session-flow/: the lock screen, the shared components and its helper scripts."""
     files = {}
     for sub in ("shared", "lockscreen"):
         d = os.path.join(HERE, sub)
         for name in sorted(os.listdir(d)):
-            if name.endswith(".qml") and name != "LockScreen.qml":
+            if (name.endswith(".qml") and name != "LockScreen.qml") or (sub == "lockscreen" and name.endswith(".sh")):
                 files[name] = os.path.join(d, name)
     return files
 
