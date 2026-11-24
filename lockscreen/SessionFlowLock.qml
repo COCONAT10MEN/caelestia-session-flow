@@ -382,6 +382,43 @@ Item {
             badgeIconColour: ui.cOnPrimary
             badgeStrokeColour: ui.cSurface
         }
+        // Typing prewarm: while the ghost stands still at boot, draw what the first typed
+        // password character brings (a dot morphing from the Material shapes into a circle,
+        // the send button morphing into an arrow) once, invisibly, so that work is done
+        // before you type (it cost one ~70 ms frame on the first character after boot).
+        Item {
+            id: typePrewarm
+            visible: ui.bootMode && ui.phase === "boot" && !ui.introStarted
+            opacity: 0.004
+            x: 940; y: 980; width: 80; height: 60
+            property int step: 0
+            readonly property var pool: [MaterialShape.Gem, MaterialShape.Sunny, MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.VerySunny, MaterialShape.Circle]
+            Row {
+                spacing: 8
+                MaterialShape {
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitSize: 15
+                    color: ui.cOnSurface
+                    animationDuration: 350
+                    shape: typePrewarm.pool[Math.min(typePrewarm.step, typePrewarm.pool.length - 1)]
+                }
+                MaterialShape {
+                    rotation: 90
+                    implicitSize: 42
+                    animationDuration: 350
+                    shape: typePrewarm.step > 2 ? MaterialShape.Arrow : MaterialShape.Circle
+                    color: typePrewarm.step > 2 ? ui.cPrimary : ui.cSurfaceVariant
+                }
+            }
+            // Done in under 2 s, and never while the logo animation runs.
+            Timer {
+                interval: 280
+                repeat: true
+                running: typePrewarm.visible && typePrewarm.step < typePrewarm.pool.length && !ui.introStarted
+                onTriggered: typePrewarm.step++
+            }
+        }
+
         WavyProgressRing {
             id: ring
             // Drawn (invisibly, at 0.4% opacity) from the start, like the logo, so its first
