@@ -172,26 +172,23 @@ Item {
         }
     }
 
-    // Caelestia's intro, timings unchanged (expressiveFastSpatial = 350 ms, M3 expressive curve).
+    // Caelestia's intro, as one flowing motion: the stars and the KDE badge pop in while
+    // the logo is still landing, not after it has stopped.
     SequentialAnimation {
         running: root.play
         ParallelAnimation {
+            // One continuous spin and one continuous grow, each overshooting a little and
+            // springing back (Caelestia's original did this in steps with a dead stop in
+            // between, which read as a second animation starting).
             SequentialAnimation {
-                NumberAnimation { target: logo; property: "rotation"; from: 0; to: 750; duration: 1000 / root.speed; easing.type: Easing.OutCubic }
-                NumberAnimation { target: logo; property: "rotation"; from: 750; to: 710; duration: 300 / root.speed; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: logo; property: "rotation"; from: 710; to: 725; duration: 350 / root.speed; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: logo; property: "rotation"; from: 725; to: 720; duration: 250 / root.speed; easing.type: Easing.OutQuad }
+                NumberAnimation { target: logo; property: "rotation"; from: 0; to: 720; duration: 1350 / root.speed; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
                 ScriptAction { script: logo.rotation = 0 }
             }
-            SequentialAnimation {
-                NumberAnimation { target: logo; property: "scale"; from: 0; to: 1.08; duration: 1000 / root.speed; easing.type: Easing.OutCubic }
-                NumberAnimation { target: logo; property: "scale"; from: 1.08; to: 0.96; duration: 200 / root.speed; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: logo; property: "scale"; from: 0.96; to: 1; duration: 350 / root.speed; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.42, 1.67, 0.21, 0.9, 1, 1] }
-            }
+            NumberAnimation { target: logo; property: "scale"; from: 0; to: 1; duration: 1250 / root.speed; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
             NumberAnimation { target: logo; property: "opacity"; from: 0; to: 1; duration: 600 / root.speed; easing.type: Easing.InOutQuad }
             NumberAnimation { target: root; property: "blurAmount"; from: 1; to: 0; duration: 900 / root.speed; easing.type: Easing.OutCubic }
             SequentialAnimation {
-                PauseAnimation { duration: 1100 / root.speed }
+                PauseAnimation { duration: 650 / root.speed }
                 ParallelAnimation {
                     NumberAnimation { target: root; property: "star1Opacity"; from: 0; to: 1; duration: 700 / root.speed; easing.type: Easing.InOutQuad }
                     SequentialAnimation {
@@ -201,7 +198,7 @@ Item {
                 }
             }
             SequentialAnimation {
-                PauseAnimation { duration: 1250 / root.speed }
+                PauseAnimation { duration: 780 / root.speed }
                 ParallelAnimation {
                     NumberAnimation { target: root; property: "star2Opacity"; from: 0; to: 1; duration: 700 / root.speed; easing.type: Easing.InOutQuad }
                     SequentialAnimation {
@@ -211,7 +208,7 @@ Item {
                 }
             }
             SequentialAnimation {
-                PauseAnimation { duration: 1400 / root.speed }
+                PauseAnimation { duration: 900 / root.speed }
                 ParallelAnimation {
                     NumberAnimation { target: root; property: "star3Opacity"; from: 0; to: 1; duration: 700 / root.speed; easing.type: Easing.InOutQuad }
                     SequentialAnimation {
@@ -222,7 +219,7 @@ Item {
             }
             // The KDE badge: snappier than Caelestia's original (it lagged behind the rest).
             SequentialAnimation {
-                PauseAnimation { duration: 1350 / root.speed }
+                PauseAnimation { duration: 820 / root.speed }
                 ParallelAnimation {
                     NumberAnimation { target: root; property: "badgeOpacity"; from: 0; to: 1; duration: 260 / root.speed; easing.type: Easing.OutCubic }
                     SequentialAnimation {
@@ -237,7 +234,7 @@ Item {
     // Caelestia's idle float for the stars, while the system finishes loading.
     SequentialAnimation {
         running: (root.play || root.atRest) && !root.ghost
-        PauseAnimation { duration: root.atRest ? 0 : 2500 / root.speed }
+        PauseAnimation { duration: root.atRest ? 0 : 1900 / root.speed }
         ParallelAnimation {
             SequentialAnimation {
                 loops: Animation.Infinite

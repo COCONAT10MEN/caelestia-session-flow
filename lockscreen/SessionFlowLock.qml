@@ -133,13 +133,15 @@ Item {
         PauseAnimation { duration: 250 }
         ScriptAction { script: logo.play = true }
         ParallelAnimation {
-            // The ghost fades once the logo covers it.
+            // The grey outline fades while the logo grows in over it, and is gone before the
+            // logo lands (a slightly oversized, still turning logo over a visible outline
+            // would show the logo twice).
             SequentialAnimation {
-                PauseAnimation { duration: 1000 }
-                NumberAnimation { target: ui; property: "ghostO"; to: 0; duration: 700; easing.type: Easing.InOutQuad }
+                PauseAnimation { duration: 250 }
+                NumberAnimation { target: ui; property: "ghostO"; to: 0; duration: 550; easing.type: Easing.InOutQuad }
             }
             // The logo, its stars and the badge settle.
-            PauseAnimation { duration: 2300 }
+            PauseAnimation { duration: 1850 }
         }
         PauseAnimation { duration: 350 }   // a beat with the finished logo
         ParallelAnimation {
