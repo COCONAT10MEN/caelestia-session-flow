@@ -11,7 +11,8 @@
 #     /etc/sddm.conf.d had switched it to X11). The login screen only shows after a full
 #     log out or for other desktops.
 #   - The boot splash stays on screen until KDE draws (no black gap in between).
-#   - Caelestia boot splash (Plymouth), in your colours.
+#   - Caelestia boot splash (Plymouth): the faint ghost of the logo at boot, which the
+#     lock screen then fills in; the finished logo at shutdown, in your colours.
 #   - The kernel starts your monitor at its desktop refresh rate (no blink later).
 #   - KDE Wallet opens when you unlock (with automatic login there is no password at
 #     login to open it with); same thing logging in normally does.
@@ -28,7 +29,7 @@ frames="$home/.cache/caelestia-session-flow/plymouth"
 state=/var/lib/caelestia-session-flow
 stamp="$(date +%Y%m%d-%H%M%S)"
 
-[ -s "$frames/logo.png" ] || { echo "Splash logo missing. First run (as yourself): sh $here/render-plymouth-frames.sh" >&2; exit 1; }
+[ -s "$frames/logo.png" ] && [ -s "$frames/ghost.png" ] || { echo "Splash pictures missing. First run (as yourself): sh $here/render-plymouth-frames.sh" >&2; exit 1; }
 command -v startplasma-wayland >/dev/null || { echo "Plasma (Wayland) not found." >&2; exit 1; }
 
 echo "Backing up what this changes to $state/backup-$stamp"
@@ -103,6 +104,7 @@ install -d "$theme"
 install -m644 "$here/plymouth/caelestia-session-flow.plymouth" "$theme/"
 install -m644 "$here/plymouth/caelestia-session-flow.script" "$theme/"
 install -m644 "$frames/logo.png" "$theme/logo.png"
+install -m644 "$frames/ghost.png" "$theme/ghost.png"
 
 echo "Kernel: start the monitor at its desktop refresh rate"
 param=""

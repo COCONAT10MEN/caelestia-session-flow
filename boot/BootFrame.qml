@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-// The boot splash's last frame: Caelestia's logo at rest,
-// on black, in the current scheme. The lock screen starts from exactly this picture,
-// and the KWin effect holds it on screen while the lock screen loads.
+// The boot splash's pictures, on black: Caelestia's logo at rest in the current scheme
+// (shutdown/reboot), or with --ghost the boot ghost (the logo as a faint hollow outline,
+// in a fixed neutral colour). The boot splash, the KWin effect and the lock screen all
+// show exactly this ghost while the system loads.
 // Rendered with tools/qmlrender (env QML_XHR_ALLOW_FILE_READ=1, CSF_HOME=$HOME).
 import QtQuick
 import "../shared"
@@ -18,6 +19,8 @@ Item {
     property color cOnSurface: "#f1dedc"
     // Intro mode: play Caelestia's logo intro and write the title in (boot splash frames).
     property bool intro: Qt.application.arguments.indexOf("--intro") >= 0
+    property bool ghost: Qt.application.arguments.indexOf("--ghost") >= 0
+    readonly property color ghostColour: "#e6e1e1"   // same as the lock screen's
     property real logoDx: Number((Qt.application.arguments.find(a => a.startsWith("--dx=")) || "--dx=0").slice(5))
     property real logoDy: Number((Qt.application.arguments.find(a => a.startsWith("--dy=")) || "--dy=-25").slice(5))
 
@@ -55,13 +58,15 @@ Item {
         CaelestiaLogo {
             id: logo
             atRest: !root.intro
+            ghost: root.ghost
             // Centred on what you see (the badge hangs off the bottom right of the
             // logo's box), measured from a render: see tools/measure-logo-centre.
             x: 960 - width / 2 + root.logoDx
             y: 540 - height / 2 + root.logoDy
             scale: 2.3
-            topColour: root.cPrimary
-            bottomColour: root.cOnSurface
+            topColour: root.ghost ? root.ghostColour : root.cPrimary
+            bottomColour: root.ghost ? root.ghostColour : root.cOnSurface
+            badgeColour: root.ghost ? root.ghostColour : root.cPrimary
             badgeIconColour: root.cOnPrimary
             badgeStrokeColour: root.cSurface
         }

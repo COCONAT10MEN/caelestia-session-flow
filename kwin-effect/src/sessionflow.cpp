@@ -242,14 +242,29 @@ void SessionFlowEffect::loadCurtainImage(bool boot)
 
     m_bootImage = false;
     if (boot) {
-        // Boot: the splash before us is black and the lock screen starts its logo intro
-        // on black, so hold plain black until it is ready.
+        // Boot: the splash before us shows the ghost of Caelestia's logo (a faint hollow
+        // outline) and the lock screen starts from the very same picture, so hold it until
+        // the lock screen is ready. Same file, place and scale as the splash draws it.
         QImage out(target, QImage::Format_ARGB32_Premultiplied);
         out.fill(Qt::black);
+        const QString runtimeCache = QDir::homePath() + QStringLiteral("/.cache/caelestia-session-flow/plymouth/ghost.png");
+        QImage ghost(QStringLiteral("/usr/share/plymouth/themes/caelestia-session-flow/ghost.png"));
+        if (ghost.isNull()) {
+            ghost = QImage(runtimeCache);
+        }
+        if (!ghost.isNull()) {
+            const qreal s = target.height() / 1080.0;
+            const QSize size(qRound(340 * s), qRound(300 * s));
+            if (ghost.size() != size) {
+                ghost = ghost.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            }
+            QPainter p(&out);
+            p.drawImage(target.width() / 2 - qRound(170 * s), target.height() / 2 - qRound(150 * s), ghost);
+        }
         m_image = out;
         m_texture.reset();
         m_bootImage = true;
-        qWarning("caelestia-session-flow: boot curtain (black, %dx%d)", target.width(), target.height());
+        qWarning("caelestia-session-flow: boot curtain (ghost logo: %s, %dx%d)", ghost.isNull() ? "missing, black" : "yes", target.width(), target.height());
         return;
     }
 

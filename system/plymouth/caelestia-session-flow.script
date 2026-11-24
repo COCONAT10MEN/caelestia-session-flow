@@ -1,18 +1,21 @@
 # Caelestia Session Flow boot splash.
 #
-# Boot: stays black. Caelestia's logo intro plays in the lock screen right after this,
-# drawn by the GPU at the monitor's full refresh rate (Plymouth draws in software and
-# can't animate smoothly while the system is starting).
+# Boot: the ghost of Caelestia's logo (a faint hollow outline), standing still. The KWin
+# effect and the lock screen show the very same picture after it, and the lock screen's
+# logo animation then fills it in, drawn by the GPU at the monitor's full refresh rate
+# (Plymouth draws in software and can't animate smoothly while the system is starting,
+# so nothing moves here).
 # Shutdown/reboot: shows the finished logo, centred like the lock screen draws it.
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-if (Plymouth.GetMode() != "boot") {
-    scale = Window.GetHeight() / 1080;
-    logo = Image("logo.png");
-    if (scale != 1) logo = logo.Scale(340 * scale, 300 * scale);
-    sprite = Sprite(logo);
-    sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 170 * scale);
-    sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 150 * scale);
-}
+if (Plymouth.GetMode() == "boot") file = "ghost.png";
+else file = "logo.png";
+
+scale = Window.GetHeight() / 1080;
+picture = Image(file);
+if (scale != 1) picture = picture.Scale(340 * scale, 300 * scale);
+sprite = Sprite(picture);
+sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 170 * scale);
+sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 150 * scale);

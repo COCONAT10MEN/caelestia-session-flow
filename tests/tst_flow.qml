@@ -9,7 +9,7 @@ Item {
         name: "Flow"; when: windowShown
         function test_flow() {
             tryCompare(lock, "ready", true, 15000);
-            tryVerify(() => lock.phase === "idle", 8000, "should reach the clock (boot=" + lock.bootMode + ")");
+            tryVerify(() => lock.phase === "idle", 14000, "should reach the clock (boot=" + lock.bootMode + ")");
             if (lock.bootMode) verify(lock.logoGone === 1, "logo should have wound back");
             wait(1200);
             lock.activePasswordPill.forceActiveFocus();

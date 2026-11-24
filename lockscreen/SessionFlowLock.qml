@@ -35,6 +35,10 @@ Item {
     property color cOnSurfaceVariant: "#d8c2be"
     property color cSurfaceContainer: "#271d1c"
     property color cSurfaceVariant: "#534341"
+    property color cSecondaryContainer: "#5d3f3b"
+    // The boot ghost is drawn in a fixed neutral colour: the boot splash (in the boot
+    // image) and KWin show the very same one, and they can't follow theme changes.
+    readonly property color ghostColour: "#e6e1e1"
     property string clockFont: "Rubik"
     property string caeSans: ""
     readonly property string cardSans: "Noto Sans"
@@ -66,31 +70,39 @@ Item {
     // splash before the wallpaper video has loaded; the reveal waits for it instead.
     readonly property bool ready: dataReady && fontsReady && (bootMode || wallReady)
     property bool bootGateOpen: false
-    onWallReadyChanged: maybeOpenBoot()
+    onWallReadyChanged: { maybeStartIntro(); maybeOpenBoot(); ui.maybeFinishLap(); }
     onBootGateOpenChanged: maybeOpenBoot()
     property bool desktopReady: false
-    onDesktopReadyChanged: maybeOpenBoot()
+    onDesktopReadyChanged: { maybeOpenBoot(); ui.maybeFinishLap(); }
     function maybeOpenBoot(): void {
         if (ui.phase === "boot" && ui.bootGateOpen && ui.wallReady && ui.desktopReady && !bootIn.running && ui.logoGone === 0)
             bootIn.start();
     }
-    // The Caelestia plugin touches desktop-ready once the shell has loaded. Wait for it
-    // (inotifywait, no polling), at most 25 s.
+    // Waits until one of the plugin's marker files exists, at most `max` seconds. Each
+    // inotifywait lasts at most 1 s and the file is checked again in between, so a file
+    // made just before the watch started is still seen right away (no busy polling).
+    function waitFor(name: string, max: int): string {
+        return "sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\"; f=\"$d/" + name
+            + "\"; t=0; while [ ! -e \"$f\" ] && [ $t -lt " + max + " ]; do inotifywait -qq -t 1 -e create,attrib,moved_to --include \"/" + name
+            + "\\$\" \"$d\"; t=$((t + 1)); done; echo ok' # wait " + name;
+    }
+    // The Caelestia plugin touches desktop-ready once the shell has loaded; at most 25 s.
     P5.DataSource {
         id: desktopWatch
         engine: "executable"
-        connectedSources: ui.bootMode && !ui.testMode ? ["sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\"; f=\"$d/desktop-ready\"; [ -e \"$f\" ] || timeout 25 inotifywait -qq -e create,attrib,moved_to --include desktop-ready \"$d\" || true; echo ok'"] : []
+        connectedSources: ui.bootMode && !ui.testMode ? [ui.waitFor("desktop-ready", 25)] : []
         onNewData: source => { disconnectSource(source); ui.desktopReady = true; }
     }
-    // At boot the logo intro waits (on black) until Caelestia's shell is up: its start
-    // (above all opening the video wallpaper) briefly stalls the screen, so it happens
-    // before the logo moves, and the desktop loads alongside the intro instead of after it.
-    // The plugin touches shell-up when it loads; at most 10 s.
+    // At boot the faint ghost of the logo stands still while things load (a still image
+    // cannot stutter). The logo animation that fills it in waits until Caelestia's shell
+    // is up and our own wallpaper video plays: opening those videos briefly stalls the
+    // screen, so it happens before anything moves. The plugin touches shell-up when it
+    // loads; at most 10 s.
     property bool shellUp: false
     onShellUpChanged: maybeStartIntro()
     property bool introStarted: false
     function maybeStartIntro(): void {
-        if (ui.phase === "boot" && ui.shellUp && !ui.introStarted) {
+        if (ui.phase === "boot" && ui.shellUp && ui.wallReady && !ui.introStarted) {
             ui.introStarted = true;
             bootIntro.start();
         }
@@ -98,20 +110,65 @@ Item {
     P5.DataSource {
         id: shellWatch
         engine: "executable"
-        connectedSources: ui.bootMode && !ui.testMode ? ["sh -c 'd=\"${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow\"; mkdir -p \"$d\"; f=\"$d/shell-up\"; [ -e \"$f\" ] || timeout 10 inotifywait -qq -e create,attrib,moved_to --include shell-up \"$d\" || true; echo ok'"] : []
+        connectedSources: ui.bootMode && !ui.testMode ? [ui.waitFor("shell-up", 10)] : []
         onNewData: source => { disconnectSource(source); ui.shellUp = true; }
     }
     onTestModeChanged: if (testMode) { desktopReady = true; shellUp = true; }
     Component.onCompleted: if (testMode) { desktopReady = true; shellUp = true; }
-    // Boot intro: Caelestia's logo, same timing as on its About page.
-    // Opening into the lock screen waits for the intro, the wallpaper and the desktop.
+    // Boot: Caelestia's logo animation (its own timing) fills the ghost in. After a beat
+    // with the finished logo, it glides up and Material 3 Expressive's wavy progress ring
+    // eases in under it for one lap; the lap can only close once the desktop is ready.
+    property real ghostO: 1
+    property real rise: 0
+    property real ringP: 0
+    property real ringPop: 0
+    property real lap: 0
+    property bool lapWaiting: false
+    readonly property bool lapCanClose: ui.desktopReady && ui.wallReady
+    function maybeFinishLap(): void {
+        if (ui.lapWaiting && ui.lapCanClose && !lapEnd.running && ui.lap < 1)
+            lapEnd.start();
+    }
     SequentialAnimation {
         id: bootIntro
-        // Let the first frames' one-off setup work (and the shell's last start-up work)
-        // pass before anything moves.
-        PauseAnimation { duration: 400 }
+        // A moment for the shell's last start-up work to pass before anything moves.
+        PauseAnimation { duration: 250 }
         ScriptAction { script: logo.play = true }
-        PauseAnimation { duration: 2150 }
+        ParallelAnimation {
+            // The ghost fades once the logo covers it.
+            SequentialAnimation {
+                PauseAnimation { duration: 1000 }
+                NumberAnimation { target: ui; property: "ghostO"; to: 0; duration: 700; easing.type: Easing.InOutQuad }
+            }
+            // The logo, its stars and the badge settle.
+            PauseAnimation { duration: 2300 }
+        }
+        PauseAnimation { duration: 350 }   // a beat with the finished logo
+        ParallelAnimation {
+            NumberAnimation { target: ui; property: "rise"; from: 0; to: 70; duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
+            SequentialAnimation {
+                PauseAnimation { duration: 300 }
+                NumberAnimation { target: ui; property: "ringP"; from: 0; to: 1; duration: 700; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: 650 }
+                // The lap, in two steps; the last bit waits for the desktop (lapEnd).
+                NumberAnimation { target: ui; property: "lap"; from: 0; to: 0.55; duration: 650; easing.type: Easing.InOutCubic }
+                NumberAnimation { target: ui; property: "lap"; to: 0.85; duration: 500; easing.type: Easing.InOutCubic }
+                ScriptAction { script: { ui.lapWaiting = true; ui.maybeFinishLap(); } }
+            }
+        }
+    }
+    // Safety net: the lap never waits more than 8 s for the desktop.
+    Timer {
+        interval: 8000
+        running: ui.lapWaiting && ui.lap < 1 && !lapEnd.running
+        onTriggered: lapEnd.start()
+    }
+    SequentialAnimation {
+        id: lapEnd
+        NumberAnimation { target: ui; property: "lap"; to: 1; duration: 450; easing.type: Easing.InOutCubic }
+        PauseAnimation { duration: 200 }   // a clean full circle for a moment
         ScriptAction { script: ui.bootGateOpen = true }
     }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
@@ -178,6 +235,7 @@ Item {
                     if (col("onSurfaceVariant")) ui.cOnSurfaceVariant = col("onSurfaceVariant");
                     if (col("surfaceContainer")) ui.cSurfaceContainer = col("surfaceContainer");
                     if (col("surfaceVariant")) ui.cSurfaceVariant = col("surfaceVariant");
+                    if (col("secondaryContainer")) ui.cSecondaryContainer = col("secondaryContainer");
                 } else if (source.indexOf("shell.json") >= 0 && out) {
                     const cfg = JSON.parse(out);
                     const f = (cfg.appearance || {}).font || {};
@@ -243,8 +301,8 @@ Item {
         visible: false
         layer.enabled: true
         Rectangle {
-            x: stage.mapToItem(ui, 960, 515).x - ui.revealR * stage.k
-            y: stage.mapToItem(ui, 960, 515).y - ui.revealR * stage.k
+            x: stage.mapToItem(ui, 960, 515 - ui.rise).x - ui.revealR * stage.k
+            y: stage.mapToItem(ui, 960, 515 - ui.rise).y - ui.revealR * stage.k
             width: ui.revealR * 2 * stage.k
             height: width
             radius: width / 2
@@ -292,8 +350,20 @@ Item {
         scale: k
         transformOrigin: Item.TopLeft
 
-        // Boot: Caelestia's logo intro plays here (GPU, full refresh rate);
-        // the boot splash before us stays black.
+        // Boot: the ghost of the logo (the boot splash and KWin show the very same one
+        // before us), then Caelestia's logo animation plays on top and fills it in.
+        CaelestiaLogo {
+            id: ghost
+            visible: ui.bootMode && ui.ghostO > 0
+            ghost: true
+            x: 960 - width / 2
+            y: 540 - height / 2 - 25 - ui.rise
+            scale: 2.3
+            opacity: ui.ghostO
+            topColour: ui.ghostColour
+            bottomColour: ui.ghostColour
+            badgeColour: ui.ghostColour
+        }
         CaelestiaLogo {
             id: logo
             visible: ui.bootMode && ui.logoGone < 1
@@ -301,7 +371,7 @@ Item {
             // Centred on what you see (the badge hangs off the box's bottom right):
             // measured from a render, the drawn logo is centred 25 px above the box centre.
             x: 960 - width / 2
-            y: 540 - height / 2 - 25
+            y: 540 - height / 2 - 25 - ui.rise
             scale: 2.3 * (1 - ui.logoGone)
             rotation: ui.logoSpin
             opacity: 1 - ui.logoGone * ui.logoGone
@@ -309,6 +379,21 @@ Item {
             bottomColour: ui.cOnSurface
             badgeIconColour: ui.cOnPrimary
             badgeStrokeColour: ui.cSurface
+        }
+        WavyProgressRing {
+            id: ring
+            visible: ui.bootMode && opacity > 0
+            width: 80; height: 80
+            stroke: 6
+            amplitude: 2.6
+            wavelength: 24
+            x: 960 - width / 2
+            y: 760 - height / 2
+            progress: ui.lap
+            colour: ui.cPrimary
+            trackColour: ui.cSecondaryContainer
+            opacity: ui.ringP * (1 - ui.ringPop)
+            scale: (0.6 + 0.4 * ui.ringP) * (1 + 0.25 * ui.ringPop)
         }
 
         // Layout references (never drawn).
@@ -918,6 +1003,7 @@ Item {
     SequentialAnimation {
         id: bootIn
         ParallelAnimation {
+            NumberAnimation { target: ui; property: "ringPop"; from: 0; to: 1; duration: 300; easing.type: Easing.InCubic }
             NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 480; easing.type: Easing.InCubic }
             NumberAnimation { target: ui; property: "logoGone"; from: 0; to: 1; duration: 480; easing.type: Easing.InCubic }
             SequentialAnimation {
