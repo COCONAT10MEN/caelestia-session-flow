@@ -23,6 +23,9 @@ Usage:
     patch.py revert-shell <shell dir>  -> REVERTED | NOTHING
     patch.py revert-systemd            -> REVERTED | NOTHING  (removes the old "shell waits for
                                           the boot logo" drop-in; the logo waits for the shell now)
+    patch.py apply-unit / revert-unit  -> Caelestia's shell starts once Plasma's core is up
+    patch.py apply-env  / revert-env   -> the session environment file (KWin effect path,
+                                          PowerDevil without its DDC monitor probe)
 """
 
 import filecmp
@@ -259,10 +262,87 @@ def revert_systemd(_=None):
     return "REVERTED"
 
 
+# Caelestia's shell unit waits for the whole Plasma session (graphical-session.target),
+# which includes slow, unrelated services (PowerDevil probing monitors, the activity
+# manager): ~2 s at boot. It only needs KWin and the session's environment, which
+# plasma-core.target guarantees. Marked, revertible; re-applied on every shell start.
+UNIT = os.path.expanduser("~/.config/systemd/user/caelestia-shell.service")
+UNIT_STOCK = "After=graphical-session.target\n"
+UNIT_OURS = ("# " + MARK + ": was After=graphical-session.target (start once Plasma's core is up)\n"
+             "After=plasma-core.target\n")
+
+
+def _daemon_reload():
+    import subprocess
+    subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+
+
+def apply_unit(_=None):
+    try:
+        with open(UNIT, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return "FAILED: Caelestia's shell unit was not found at " + UNIT
+    if UNIT_OURS in text:
+        return "OK"
+    if text.count(UNIT_STOCK) != 1:
+        return "FAILED: Caelestia's shell unit changed in this version"
+    write_atomic(UNIT, text.replace(UNIT_STOCK, UNIT_OURS).encode("utf-8"))
+    _daemon_reload()
+    return "PATCHED"
+
+
+def revert_unit(_=None):
+    try:
+        with open(UNIT, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return "NOTHING"
+    if UNIT_OURS not in text:
+        return "NOTHING"
+    write_atomic(UNIT, text.replace(UNIT_OURS, UNIT_STOCK).encode("utf-8"))
+    _daemon_reload()
+    return "REVERTED"
+
+
+# Environment for the Plasma session (read by startplasma before KWin starts).
+ENV_FILE = os.path.expanduser("~/.config/plasma-workspace/env/caelestia-session-flow.sh")
+ENV_TEXT = """#!/bin/sh
+# Written by Caelestia Session Flow. Delete this file to turn it off.
+# Lets KWin find the session-flow effect, which keeps boot, lock and unlock free of
+# black frames.
+export QT_PLUGIN_PATH="$HOME/.local/lib/caelestia-session-flow/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+# PowerDevil (KDE power management) skips probing monitors over DDC/CI at login: it
+# takes ~2 s at boot and Caelestia controls monitor brightness with its own ddcutil.
+export POWERDEVIL_NO_DDCUTIL=1
+"""
+
+
+def apply_env(_=None):
+    try:
+        with open(ENV_FILE, encoding="utf-8") as f:
+            if f.read() == ENV_TEXT:
+                return "OK"
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(ENV_FILE), exist_ok=True)
+    write_atomic(ENV_FILE, ENV_TEXT.encode("utf-8"))
+    return "PATCHED"
+
+
+def revert_env(_=None):
+    if not os.path.exists(ENV_FILE):
+        return "NOTHING"
+    os.remove(ENV_FILE)
+    return "REVERTED"
+
+
 def main():
     actions = {"apply": apply, "revert": revert, "status": status,
                "apply-shell": apply_shell, "revert-shell": revert_shell,
-               "revert-systemd": revert_systemd}
+               "revert-systemd": revert_systemd,
+               "apply-unit": apply_unit, "revert-unit": revert_unit,
+               "apply-env": apply_env, "revert-env": revert_env}
     if len(sys.argv) < 2 or sys.argv[1] not in actions:
         print(__doc__.strip())
         return 2

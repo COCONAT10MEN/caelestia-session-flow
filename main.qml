@@ -52,6 +52,20 @@ Scope {
         stdout: StdioCollector { onStreamFinished: root.report("boot start order", text) }
     }
 
+    // Faster boot: the shell starts as soon as Plasma's core is up instead of after the
+    // whole session, and the session environment skips PowerDevil's slow monitor probe.
+    // Both take effect at the next login.
+    Process {
+        running: true
+        command: ["python3", "-I", root.pluginDir + "/patch.py", "apply-unit"]
+        stdout: StdioCollector { onStreamFinished: root.report("shell start order", text) }
+    }
+    Process {
+        running: true
+        command: ["python3", "-I", root.pluginDir + "/patch.py", "apply-env"]
+        stdout: StdioCollector { onStreamFinished: root.report("session environment", text) }
+    }
+
     // "Lock on start" is only for the boot login (the system part turns it on just
     // before KDE starts). KWin has read it by now, so turn it off again.
     Process {
