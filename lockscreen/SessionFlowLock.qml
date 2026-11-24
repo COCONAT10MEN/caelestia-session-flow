@@ -68,10 +68,10 @@ Item {
     // splash before the wallpaper video has loaded; the reveal waits for it instead.
     readonly property bool ready: dataReady && fontsReady && (bootMode || wallReady)
     property bool bootGateOpen: false
-    onWallReadyChanged: { maybeStartIntro(); maybeOpenBoot(); ui.maybeFinishLap(); }
+    onWallReadyChanged: { maybeStartIntro(); maybeOpenBoot(); }
     onBootGateOpenChanged: maybeOpenBoot()
     property bool desktopReady: false
-    onDesktopReadyChanged: { maybeOpenBoot(); ui.maybeFinishLap(); }
+    onDesktopReadyChanged: maybeOpenBoot()
     function maybeOpenBoot(): void {
         if (ui.phase === "boot" && ui.bootGateOpen && ui.wallReady && ui.desktopReady && !bootIn.running && ui.logoGone === 0)
             bootIn.start();
@@ -113,20 +113,9 @@ Item {
     }
     onTestModeChanged: if (testMode) { desktopReady = true; shellUp = true; }
     Component.onCompleted: if (testMode) { desktopReady = true; shellUp = true; }
-    // Boot: Caelestia's logo animation (its own timing) fills the ghost in. After a beat
-    // with the finished logo, it glides up and Material 3 Expressive's wavy progress ring
-    // eases in under it for one lap; the lap can only close once the desktop is ready.
+    // Boot: Caelestia's logo animation fills the grey ghost in; the lock screen then opens
+    // out of the logo once the desktop is ready.
     property real ghostO: 1
-    property real rise: 0
-    property real ringP: 0
-    property real ringPop: 0
-    property real lap: 0
-    property bool lapWaiting: false
-    readonly property bool lapCanClose: ui.desktopReady && ui.wallReady
-    function maybeFinishLap(): void {
-        if (ui.lapWaiting && ui.lapCanClose && !lapEnd.running && ui.lap < 1)
-            lapEnd.start();
-    }
     SequentialAnimation {
         id: bootIntro
         // A moment for the shell's last start-up work to pass before anything moves.
@@ -143,32 +132,6 @@ Item {
             // The logo, its stars and the badge settle.
             PauseAnimation { duration: 1850 }
         }
-        PauseAnimation { duration: 350 }   // a beat with the finished logo
-        ParallelAnimation {
-            NumberAnimation { target: ui; property: "rise"; from: 0; to: 70; duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1] }
-            SequentialAnimation {
-                PauseAnimation { duration: 300 }
-                NumberAnimation { target: ui; property: "ringP"; from: 0; to: 1; duration: 700; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
-            }
-            SequentialAnimation {
-                PauseAnimation { duration: 650 }
-                // The lap, in two steps; the last bit waits for the desktop (lapEnd).
-                NumberAnimation { target: ui; property: "lap"; from: 0; to: 0.55; duration: 650; easing.type: Easing.InOutCubic }
-                NumberAnimation { target: ui; property: "lap"; to: 0.85; duration: 500; easing.type: Easing.InOutCubic }
-                ScriptAction { script: { ui.lapWaiting = true; ui.maybeFinishLap(); } }
-            }
-        }
-    }
-    // Safety net: the lap never waits more than 8 s for the desktop.
-    Timer {
-        interval: 8000
-        running: ui.lapWaiting && ui.lap < 1 && !lapEnd.running
-        onTriggered: lapEnd.start()
-    }
-    SequentialAnimation {
-        id: lapEnd
-        NumberAnimation { target: ui; property: "lap"; to: 1; duration: 450; easing.type: Easing.InOutCubic }
-        PauseAnimation { duration: 200 }   // a clean full circle for a moment
         ScriptAction { script: ui.bootGateOpen = true }
     }
     readonly property bool fontsReady: sansFlex.status !== FontLoader.Loading
@@ -301,8 +264,8 @@ Item {
         visible: false
         layer.enabled: true
         Rectangle {
-            x: stage.mapToItem(ui, 960, 515 - ui.rise).x - ui.revealR * stage.k
-            y: stage.mapToItem(ui, 960, 515 - ui.rise).y - ui.revealR * stage.k
+            x: stage.mapToItem(ui, 960, 515).x - ui.revealR * stage.k
+            y: stage.mapToItem(ui, 960, 515).y - ui.revealR * stage.k
             width: ui.revealR * 2 * stage.k
             height: width
             radius: width / 2
@@ -357,7 +320,7 @@ Item {
             visible: ui.bootMode && ui.ghostO > 0
             ghost: true
             x: 960 - width / 2
-            y: 540 - height / 2 - 25 - ui.rise
+            y: 540 - height / 2 - 25
             scale: 2.3
             opacity: ui.ghostO
             // Plain grey: it reads as "not there yet"; the logo animation then fills it in
@@ -373,7 +336,7 @@ Item {
             // Centred on what you see (the badge hangs off the box's bottom right):
             // measured from a render, the drawn logo is centred 25 px above the box centre.
             x: 960 - width / 2
-            y: 540 - height / 2 - 25 - ui.rise
+            y: 540 - height / 2 - 25
             scale: 2.3 * (1 - ui.logoGone)
             rotation: ui.logoSpin
             opacity: 1 - ui.logoGone * ui.logoGone
@@ -417,24 +380,6 @@ Item {
                 running: typePrewarm.visible && typePrewarm.step < typePrewarm.pool.length && !ui.introStarted
                 onTriggered: typePrewarm.step++
             }
-        }
-
-        WavyProgressRing {
-            id: ring
-            // Drawn (invisibly, at 0.4% opacity) from the start, like the logo, so its first
-            // visible frame isn't also its first-ever frame.
-            visible: ui.bootMode && ui.ringPop < 1
-            width: 80; height: 80
-            stroke: 6
-            amplitude: 2.6
-            wavelength: 24
-            x: 960 - width / 2
-            y: 760 - height / 2
-            progress: ui.ringP > 0 ? ui.lap : 0.05
-            colour: ui.cPrimary
-            trackColour: ui.cSecondaryContainer
-            opacity: Math.max(0.004, ui.ringP * (1 - ui.ringPop))
-            scale: (0.6 + 0.4 * ui.ringP) * (1 + 0.25 * ui.ringPop)
         }
 
         // Layout references (never drawn).
@@ -1019,7 +964,7 @@ Item {
     // lock screen was doing, so a hitch on a real boot can be traced instead of guessed.
     property double lastSwap: 0
     property double lastGap: 0
-    readonly property bool bootAnimating: bootIntro.running || lapEnd.running || bootIn.running
+    readonly property bool bootAnimating: bootIntro.running || bootIn.running
     property double startedAt: Date.now()
     Connections {
         target: ui.Window.window
@@ -1032,7 +977,7 @@ Item {
             // (Only right after full-speed frames: pauses, where just the 30 fps video draws,
             // are not stutters.)
             if (ui.lastSwap > 0 && now - ui.lastSwap > 20 && now - ui.lastSwap <= 50 && ui.bootAnimating && ui.lastGap < 12)
-                console.warn(`[session-flow] boot animation frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, rise=${ui.rise.toFixed(0)} ring=${ui.ringP.toFixed(2)} lap=${ui.lap.toFixed(2)} gone=${ui.logoGone.toFixed(2)}`);
+                console.warn(`[session-flow] boot animation frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, gone=${ui.logoGone.toFixed(2)}`);
             if (ui.lastSwap > 0 && now - ui.lastSwap > 50)
                 console.warn(`[session-flow] slow frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, phase=${ui.phase} reveal=${Math.round(ui.revealR)} logo=${ui.logoGone.toFixed(2)} morph=${ui.morph.toFixed(2)}`);
             if (ui.lastSwap > 0) ui.lastGap = now - ui.lastSwap;
@@ -1061,7 +1006,6 @@ Item {
     SequentialAnimation {
         id: bootIn
         ParallelAnimation {
-            NumberAnimation { target: ui; property: "ringPop"; from: 0; to: 1; duration: 300; easing.type: Easing.InCubic }
             NumberAnimation { target: ui; property: "logoSpin"; from: 0; to: -200; duration: 480; easing.type: Easing.InCubic }
             NumberAnimation { target: ui; property: "logoGone"; from: 0; to: 1; duration: 480; easing.type: Easing.InCubic }
             SequentialAnimation {
