@@ -66,6 +66,33 @@ Scope {
         stdout: StdioCollector { onStreamFinished: root.report("session environment", text) }
     }
 
+    // The boot pictures (the ghost and the shutdown logo) follow your Material You colours:
+    // re-rendered a few seconds after the colour scheme changes (inotify, no polling), and
+    // checked once a minute after start in case it changed while the shell was off. The
+    // render script does nothing when they are already up to date.
+    readonly property string schemePath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/caelestia/scheme.json"
+    FileView {
+        path: root.schemePath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: renderDelay.restart()
+    }
+    Timer {
+        id: renderDelay
+        interval: 3000
+        onTriggered: renderPictures.running = true
+    }
+    Timer {
+        interval: 60000
+        running: true
+        onTriggered: renderPictures.running = true
+    }
+    Process {
+        id: renderPictures
+        command: ["sh", root.pluginDir + "/system/render-plymouth-frames.sh"]
+        stdout: StdioCollector { onStreamFinished: if (text.trim() !== "unchanged") console.info("[session-flow] boot pictures: " + text.trim()) }
+    }
+
     // "Lock on start" is only for the boot login (the system part turns it on just
     // before KDE starts). KWin has read it by now, so turn it off again.
     Process {

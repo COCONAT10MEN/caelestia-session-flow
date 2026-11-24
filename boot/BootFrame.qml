@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-// The boot splash's pictures, on black: Caelestia's logo at rest in the current scheme
-// (shutdown/reboot), or with --ghost the boot ghost (the logo as a faint hollow outline,
-// in a fixed neutral colour). The boot splash, the KWin effect and the lock screen all
-// show exactly this ghost while the system loads.
+// The boot splash's pictures, on black, in your Material You colours: Caelestia's logo
+// at rest (shutdown/reboot), or with --ghost the boot ghost (the logo as a faint hollow
+// outline). The boot splash, the KWin effect and the lock screen all show exactly this
+// ghost while the system loads. --crop renders only the 340x300 picture around the
+// screen centre that the boot splash and KWin place there.
 // Rendered with tools/qmlrender (env QML_XHR_ALLOW_FILE_READ=1, CSF_HOME=$HOME).
 import QtQuick
 import "../shared"
@@ -10,8 +11,8 @@ import "../shared"
 Item {
     id: root
 
-    width: 1920
-    height: 1080
+    width: crop ? 340 : 1920
+    height: crop ? 300 : 1080
 
     property color cPrimary: "#ffb4a9"
     property color cOnPrimary: "#561e17"
@@ -20,7 +21,7 @@ Item {
     // Intro mode: play Caelestia's logo intro and write the title in (boot splash frames).
     property bool intro: Qt.application.arguments.indexOf("--intro") >= 0
     property bool ghost: Qt.application.arguments.indexOf("--ghost") >= 0
-    readonly property color ghostColour: "#e6e1e1"   // same as the lock screen's
+    property bool crop: Qt.application.arguments.indexOf("--crop") >= 0
     property real logoDx: Number((Qt.application.arguments.find(a => a.startsWith("--dx=")) || "--dx=0").slice(5))
     property real logoDy: Number((Qt.application.arguments.find(a => a.startsWith("--dy=")) || "--dy=-25").slice(5))
 
@@ -47,11 +48,11 @@ Item {
 
     Item {
         id: stage
-        readonly property real k: Math.min(root.width / 1920, root.height / 1080)
+        readonly property real k: root.crop ? 1 : Math.min(root.width / 1920, root.height / 1080)
         width: 1920
         height: 1080
-        x: (root.width - 1920 * k) / 2
-        y: (root.height - 1080 * k) / 2
+        x: root.crop ? -790 : (root.width - 1920 * k) / 2
+        y: root.crop ? -390 : (root.height - 1080 * k) / 2
         scale: k
         transformOrigin: Item.TopLeft
 
@@ -64,9 +65,9 @@ Item {
             x: 960 - width / 2 + root.logoDx
             y: 540 - height / 2 + root.logoDy
             scale: 2.3
-            topColour: root.ghost ? root.ghostColour : root.cPrimary
-            bottomColour: root.ghost ? root.ghostColour : root.cOnSurface
-            badgeColour: root.ghost ? root.ghostColour : root.cPrimary
+            topColour: root.cPrimary
+            bottomColour: root.cOnSurface
+            badgeColour: root.cPrimary
             badgeIconColour: root.cOnPrimary
             badgeStrokeColour: root.cSurface
         }

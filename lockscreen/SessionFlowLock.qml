@@ -36,9 +36,6 @@ Item {
     property color cSurfaceContainer: "#271d1c"
     property color cSurfaceVariant: "#534341"
     property color cSecondaryContainer: "#5d3f3b"
-    // The boot ghost is drawn in a fixed neutral colour: the boot splash (in the boot
-    // image) and KWin show the very same one, and they can't follow theme changes.
-    readonly property color ghostColour: "#e6e1e1"
     property string clockFont: "Rubik"
     property string caeSans: ""
     readonly property string cardSans: "Noto Sans"
@@ -360,9 +357,11 @@ Item {
             y: 540 - height / 2 - 25 - ui.rise
             scale: 2.3
             opacity: ui.ghostO
-            topColour: ui.ghostColour
-            bottomColour: ui.ghostColour
-            badgeColour: ui.ghostColour
+            // Your Material You colours; the boot splash and KWin show the same picture,
+            // re-rendered by the plugin whenever the colours change.
+            topColour: ui.cPrimary
+            bottomColour: ui.cOnSurface
+            badgeColour: ui.cPrimary
         }
         CaelestiaLogo {
             id: logo

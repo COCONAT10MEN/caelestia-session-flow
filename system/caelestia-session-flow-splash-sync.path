@@ -1,0 +1,10 @@
+# Caelestia Session Flow: keep the boot splash in your current colours (see splash-sync).
+[Unit]
+Description=Caelestia Session Flow: boot splash pictures handed over
+
+[Path]
+PathChanged=/var/lib/caelestia-session-flow/splash-pending/ready
+Unit=caelestia-session-flow-splash-sync.service
+
+[Install]
+WantedBy=multi-user.target

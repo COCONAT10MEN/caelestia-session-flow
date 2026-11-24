@@ -1,0 +1,64 @@
+#!/usr/bin/python3 -I
+# Caelestia Session Flow: puts new boot splash pictures (the ghost and the shutdown logo,
+# re-rendered by the plugin when your Material You colours change) into the boot splash
+# and rebuilds the boot image, so the splash always matches your colours.
+#
+# Started by caelestia-session-flow-splash-sync.path when the plugin hands over pictures in
+# /var/lib/caelestia-session-flow/splash-pending (a folder only your user can write).
+# Takes only real 340x300 PNGs, and does nothing unless Session Flow's splash is the
+# current one and the pictures really changed.
+import filecmp, fcntl, os, shutil, struct, subprocess, sys, time
+
+SPOOL = "/var/lib/caelestia-session-flow/splash-pending"
+THEME = "/usr/share/plymouth/themes/caelestia-session-flow"
+NAMES = ("ghost.png", "logo.png")
+
+
+def valid_png(path):
+    try:
+        st = os.lstat(path)
+        if not os.path.isfile(path) or os.path.islink(path) or st.st_size > 2 * 1024 * 1024:
+            return False
+        with open(path, "rb") as f:
+            head = f.read(24)
+        if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+            return False
+        return struct.unpack(">II", head[16:24]) == (340, 300)
+    except OSError:
+        return False
+
+
+def main():
+    os.makedirs("/run/caelestia-session-flow", exist_ok=True)
+    with open("/run/caelestia-session-flow/splash-sync.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        time.sleep(2)  # let a burst of colour changes settle; take the latest
+        current = subprocess.run(["plymouth-set-default-theme"], capture_output=True, text=True).stdout.strip()
+        if current != "caelestia-session-flow" or not os.path.isdir(THEME):
+            print("Session Flow's boot splash is not the current one; nothing to do")
+            return 0
+        changed = []
+        for n in NAMES:
+            src = os.path.join(SPOOL, n)
+            if not valid_png(src):
+                print(f"skipping {n}: not a 340x300 PNG")
+                continue
+            dst = os.path.join(THEME, n)
+            if os.path.exists(dst) and filecmp.cmp(src, dst, shallow=False):
+                continue
+            tmp = dst + ".new"
+            shutil.copyfile(src, tmp)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, dst)
+            changed.append(n)
+        if not changed:
+            print("boot splash already up to date")
+            return 0
+        print("updated " + ", ".join(changed) + "; rebuilding the boot image")
+        r = subprocess.run(["plymouth-set-default-theme", "-R", "caelestia-session-flow"], capture_output=True, text=True)
+        print(r.stdout[-2000:], r.stderr[-2000:])
+        return r.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

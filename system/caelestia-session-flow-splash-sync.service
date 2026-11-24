@@ -1,0 +1,9 @@
+# Caelestia Session Flow: puts new boot splash pictures into the boot splash (splash-sync).
+[Unit]
+Description=Caelestia Session Flow: update the boot splash pictures
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caelestia-session-flow/splash-sync
+Nice=10
+IOSchedulingClass=idle

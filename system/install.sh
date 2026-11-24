@@ -106,6 +106,14 @@ install -m644 "$here/plymouth/caelestia-session-flow.script" "$theme/"
 install -m644 "$frames/logo.png" "$theme/logo.png"
 install -m644 "$frames/ghost.png" "$theme/ghost.png"
 
+echo "Boot splash follows your colours (updated in the background when they change)"
+install -Dm755 "$here/splash-sync" /usr/lib/caelestia-session-flow/splash-sync
+install -Dm644 "$here/caelestia-session-flow-splash-sync.service" /etc/systemd/system/caelestia-session-flow-splash-sync.service
+install -Dm644 "$here/caelestia-session-flow-splash-sync.path" /etc/systemd/system/caelestia-session-flow-splash-sync.path
+install -d -m755 -o "$user" -g "$(id -gn "$user")" "$state/splash-pending"
+systemctl daemon-reload
+systemctl enable --now caelestia-session-flow-splash-sync.path >/dev/null 2>&1 || true
+
 echo "Kernel: start the monitor at its desktop refresh rate"
 param=""
 conn="$(for c in /sys/class/drm/card*-*; do [ "$(cat "$c/status" 2>/dev/null)" = connected ] && basename "$c" | sed 's/^card[0-9]*-//' && break; done)"

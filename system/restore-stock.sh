@@ -40,6 +40,10 @@ if [ "$(plymouth-set-default-theme 2>/dev/null)" = "caelestia-session-flow" ]; t
     plymouth-set-default-theme -R "${old:-cachyos-bootanimation}" >/dev/null
 fi
 rm -rf /usr/share/plymouth/themes/caelestia-session-flow
+systemctl disable --now caelestia-session-flow-splash-sync.path >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/caelestia-session-flow-splash-sync.path /etc/systemd/system/caelestia-session-flow-splash-sync.service /usr/lib/caelestia-session-flow/splash-sync
+rm -rf /var/lib/caelestia-session-flow/splash-pending
+systemctl daemon-reload
 
 user="$(cat /var/lib/caelestia-session-flow/user 2>/dev/null)"
 if [ -n "$user" ]; then

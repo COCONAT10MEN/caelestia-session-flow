@@ -247,10 +247,13 @@ void SessionFlowEffect::loadCurtainImage(bool boot)
         // the lock screen is ready. Same file, place and scale as the splash draws it.
         QImage out(target, QImage::Format_ARGB32_Premultiplied);
         out.fill(Qt::black);
-        const QString runtimeCache = QDir::homePath() + QStringLiteral("/.cache/caelestia-session-flow/plymouth/ghost.png");
-        QImage ghost(QStringLiteral("/usr/share/plymouth/themes/caelestia-session-flow/ghost.png"));
+        // Your own copy first: the plugin re-renders it in your current Material You
+        // colours, so it always matches the lock screen (the boot splash's copy follows
+        // a few seconds after a colour change).
+        const QString cache = qEnvironmentVariable("XDG_CACHE_HOME", QDir::homePath() + QStringLiteral("/.cache"));
+        QImage ghost(cache + QStringLiteral("/caelestia-session-flow/plymouth/ghost.png"));
         if (ghost.isNull()) {
-            ghost = QImage(runtimeCache);
+            ghost = QImage(QStringLiteral("/usr/share/plymouth/themes/caelestia-session-flow/ghost.png"));
         }
         if (!ghost.isNull()) {
             const qreal s = target.height() / 1080.0;
