@@ -114,6 +114,13 @@ install -d -m755 -o "$user" -g "$(id -gn "$user")" "$state/splash-pending"
 systemctl daemon-reload
 systemctl enable --now caelestia-session-flow-splash-sync.path >/dev/null 2>&1 || true
 
+echo "Boot pre-load (the shell and lock screen start warm)"
+install -Dm755 "$here/preload" /usr/lib/caelestia-session-flow/preload
+sed -e "s|@USER@|$user|" -e "s|@HOME@|$home|" "$here/caelestia-session-flow-preload.service" > /etc/systemd/system/caelestia-session-flow-preload.service
+chmod 644 /etc/systemd/system/caelestia-session-flow-preload.service
+systemctl daemon-reload
+systemctl enable caelestia-session-flow-preload.service >/dev/null 2>&1 || true
+
 echo "Kernel: start the monitor at its desktop refresh rate"
 param=""
 conn="$(for c in /sys/class/drm/card*-*; do [ "$(cat "$c/status" 2>/dev/null)" = connected ] && basename "$c" | sed 's/^card[0-9]*-//' && break; done)"

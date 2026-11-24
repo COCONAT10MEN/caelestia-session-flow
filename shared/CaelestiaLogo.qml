@@ -25,8 +25,8 @@ Item {
     // Ghost: the finished logo as a faint hollow outline, standing still. The boot shows
     // it while loading; the real intro then plays on top of it and "fills" it in.
     property bool ghost: false
-    property real ghostFill: 0.05
-    property real ghostLine: 0.28
+    property real ghostFill: 0.13
+    property real ghostLine: 0.52
     readonly property real ghostStroke: ghost ? 0.9 : -1
     // Solid dark colours (the logo over black), not see-through ones: overlapping
     // see-through strokes leave bright dots at sharp corners.

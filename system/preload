@@ -1,0 +1,27 @@
+#!/usr/bin/python3 -I
+# Caelestia Session Flow: boot pre-load. Asks the kernel to read the files Caelestia's
+# shell and the lock screen need (see preload-list.sh) into memory early in boot, while
+# the system waits on other things, so they start warm (~2 s faster than cold).
+# Only advises the kernel (it reads in the background with its own scheduling); reads
+# and changes nothing else. Runs as the user, from caelestia-session-flow-preload.service.
+import os, sys
+
+path = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/.cache/caelestia-session-flow/preload.list")
+try:
+    files = [l.rstrip("\n") for l in open(path, encoding="utf-8")]
+except OSError:
+    sys.exit(0)
+n = 0
+for f in files:
+    try:
+        fd = os.open(f, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        continue
+    try:
+        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_WILLNEED)
+        n += 1
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+print(f"pre-load asked for {n} files")

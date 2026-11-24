@@ -93,6 +93,18 @@ Scope {
         stdout: StdioCollector { onStreamFinished: if (text.trim() !== "unchanged") console.info("[session-flow] boot pictures: " + text.trim()) }
     }
 
+    // Boot pre-load list: two minutes after start (when everything has loaded), note the
+    // files the shell uses, so the next boot can read them in early (system/preload).
+    Timer {
+        interval: 120000
+        running: true
+        onTriggered: preloadList.running = true
+    }
+    Process {
+        id: preloadList
+        command: ["sh", root.pluginDir + "/system/preload-list.sh"]
+    }
+
     // "Lock on start" is only for the boot login (the system part turns it on just
     // before KDE starts). KWin has read it by now, so turn it off again.
     Process {

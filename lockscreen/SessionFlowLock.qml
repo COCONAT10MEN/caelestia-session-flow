@@ -36,6 +36,7 @@ Item {
     property color cSurfaceContainer: "#271d1c"
     property color cSurfaceVariant: "#534341"
     property color cSecondaryContainer: "#5d3f3b"
+    readonly property color ghostGrey: "#e6e4e4"   // same as boot/BootFrame.qml
     property string clockFont: "Rubik"
     property string caeSans: ""
     readonly property string cardSans: "Noto Sans"
@@ -357,11 +358,11 @@ Item {
             y: 540 - height / 2 - 25 - ui.rise
             scale: 2.3
             opacity: ui.ghostO
-            // Your Material You colours; the boot splash and KWin show the same picture,
-            // re-rendered by the plugin whenever the colours change.
-            topColour: ui.cPrimary
-            bottomColour: ui.cOnSurface
-            badgeColour: ui.cPrimary
+            // Plain grey: it reads as "not there yet"; the logo animation then fills it in
+            // with your Material You colours. The boot splash and KWin show the same picture.
+            topColour: ui.ghostGrey
+            bottomColour: ui.ghostGrey
+            badgeColour: ui.ghostGrey
         }
         CaelestiaLogo {
             id: logo
@@ -917,6 +918,14 @@ Item {
         engine: "executable"
         connectedSources: ui.testMode ? [] : ["sh '" + decodeURIComponent(Qt.resolvedUrl("prewarm-input.sh").toString().replace(/^file:\/\//, "")) + "'"]
         onNewData: source => disconnectSource(source)
+    }
+
+    // Boot pre-load: once per boot, 10 s after we are up (nothing moves then), note the
+    // files this lock screen has loaded, so the next boot can read them in early.
+    Timer {
+        interval: 10000
+        running: ui.bootMode && !ui.testMode && ui.phase !== "starting"
+        onTriggered: readySignal.connectSource("sh -c 'o=\"${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-session-flow\"; mkdir -p \"$o\"; for p in $(pgrep -u $(id -u) -f ^/usr/lib/kscreenlocker_greet); do awk \"\\$6 ~ /^\\// { print \\$6 }\" /proc/$p/maps; done | sort -u > \"$o/preload-greeter.list\"' # note greeter files")
     }
 
     P5.DataSource {

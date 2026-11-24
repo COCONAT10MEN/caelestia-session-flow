@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The boot splash's pictures, on black, in your Material You colours: Caelestia's logo
-// at rest (shutdown/reboot), or with --ghost the boot ghost (the logo as a faint hollow
+// The boot splash's pictures, on black: Caelestia's logo at rest in your Material You
+// colours (shutdown/reboot), or with --ghost the boot ghost (the logo as a hollow grey
 // outline). The boot splash, the KWin effect and the lock screen all show exactly this
 // ghost while the system loads. --crop renders only the 340x300 picture around the
 // screen centre that the boot splash and KWin place there.
@@ -65,9 +65,10 @@ Item {
             x: 960 - width / 2 + root.logoDx
             y: 540 - height / 2 + root.logoDy
             scale: 2.3
-            topColour: root.cPrimary
-            bottomColour: root.cOnSurface
-            badgeColour: root.cPrimary
+            // The ghost is plain grey (same as the lock screen's); the logo is in your colours.
+            topColour: root.ghost ? "#e6e4e4" : root.cPrimary
+            bottomColour: root.ghost ? "#e6e4e4" : root.cOnSurface
+            badgeColour: root.ghost ? "#e6e4e4" : root.cPrimary
             badgeIconColour: root.cOnPrimary
             badgeStrokeColour: root.cSurface
         }

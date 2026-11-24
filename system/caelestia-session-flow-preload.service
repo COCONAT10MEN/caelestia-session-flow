@@ -1,0 +1,20 @@
+# Caelestia Session Flow: boot pre-load (see /usr/lib/caelestia-session-flow/preload).
+# Reads the files Caelestia's shell and the lock screen need into memory early in boot,
+# as your user, while the system waits on other things; it does not hold anything up.
+[Unit]
+Description=Caelestia Session Flow: pre-load the shell and lock screen
+DefaultDependencies=no
+After=local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=/usr/lib/caelestia-session-flow/preload @HOME@/.cache/caelestia-session-flow/preload.list
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=sysinit.target
