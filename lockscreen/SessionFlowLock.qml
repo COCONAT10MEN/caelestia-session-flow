@@ -382,17 +382,19 @@ Item {
         }
         WavyProgressRing {
             id: ring
-            visible: ui.bootMode && opacity > 0
+            // Drawn (invisibly, at 0.4% opacity) from the start, like the logo, so its first
+            // visible frame isn't also its first-ever frame.
+            visible: ui.bootMode && ui.ringPop < 1
             width: 80; height: 80
             stroke: 6
             amplitude: 2.6
             wavelength: 24
             x: 960 - width / 2
             y: 760 - height / 2
-            progress: ui.lap
+            progress: ui.ringP > 0 ? ui.lap : 0.05
             colour: ui.cPrimary
             trackColour: ui.cSecondaryContainer
-            opacity: ui.ringP * (1 - ui.ringPop)
+            opacity: Math.max(0.004, ui.ringP * (1 - ui.ringPop))
             scale: (0.6 + 0.4 * ui.ringP) * (1 + 0.25 * ui.ringPop)
         }
 
@@ -977,6 +979,7 @@ Item {
     // Frame watch (first minute only): logs any frame slower than 50 ms with what the
     // lock screen was doing, so a hitch on a real boot can be traced instead of guessed.
     property double lastSwap: 0
+    readonly property bool bootAnimating: bootIntro.running || lapEnd.running || bootIn.running
     property double startedAt: Date.now()
     Connections {
         target: ui.Window.window
@@ -984,6 +987,10 @@ Item {
         ignoreUnknownSignals: true
         function onFrameSwapped() {
             const now = Date.now();
+            // While the boot animation moves, any frame over 20 ms is a visible stutter
+            // (the monitor runs at up to 180 Hz): log it with where the animation was.
+            if (ui.lastSwap > 0 && now - ui.lastSwap > 20 && now - ui.lastSwap <= 50 && ui.bootAnimating)
+                console.warn(`[session-flow] boot animation frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, rise=${ui.rise.toFixed(0)} ring=${ui.ringP.toFixed(2)} lap=${ui.lap.toFixed(2)} gone=${ui.logoGone.toFixed(2)}`);
             if (ui.lastSwap > 0 && now - ui.lastSwap > 50)
                 console.warn(`[session-flow] slow frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, phase=${ui.phase} reveal=${Math.round(ui.revealR)} logo=${ui.logoGone.toFixed(2)} morph=${ui.morph.toFixed(2)}`);
             ui.lastSwap = now;

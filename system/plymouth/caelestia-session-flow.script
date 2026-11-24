@@ -1,17 +1,16 @@
 # Caelestia Session Flow boot splash.
 #
-# Boot: the ghost of Caelestia's logo (a faint hollow outline), standing still. The KWin
+# Boot: the ghost of Caelestia's logo (its grey outline), standing still. The KWin
 # effect and the lock screen show the very same picture after it, and the lock screen's
 # logo animation then fills it in, drawn by the GPU at the monitor's full refresh rate
 # (Plymouth draws in software and can't animate smoothly while the system is starting,
 # so nothing moves here).
-# Shutdown/reboot: shows the finished logo, centred like the lock screen draws it.
+# Shutdown/reboot: the same grey outline.
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-if (Plymouth.GetMode() == "boot") file = "ghost.png";
-else file = "logo.png";
+file = "ghost.png";   # boot, shutdown and reboot alike: only the grey outline
 
 scale = Window.GetHeight() / 1080;
 picture = Image(file);

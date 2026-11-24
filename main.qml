@@ -66,22 +66,9 @@ Scope {
         stdout: StdioCollector { onStreamFinished: root.report("session environment", text) }
     }
 
-    // The boot pictures (the ghost and the shutdown logo) follow your Material You colours:
-    // re-rendered a few seconds after the colour scheme changes (inotify, no polling), and
-    // checked once a minute after start in case it changed while the shell was off. The
-    // render script does nothing when they are already up to date.
-    readonly property string schemePath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/caelestia/scheme.json"
-    FileView {
-        path: root.schemePath
-        watchChanges: true
-        printErrors: false
-        onFileChanged: renderDelay.restart()
-    }
-    Timer {
-        id: renderDelay
-        interval: 3000
-        onTriggered: renderPictures.running = true
-    }
+    // The boot pictures (the grey ghost) are re-rendered when the plugin's drawing of them
+    // changes (after an update), checked once, a minute after start: never while the boot
+    // animation runs. The render script does nothing when they are up to date.
     Timer {
         interval: 60000
         running: true

@@ -19,10 +19,10 @@ spool=/var/lib/caelestia-session-flow/splash-pending
 theme=/usr/share/plymouth/themes/caelestia-session-flow
 scheme="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json"
 
-# Nothing to do if the pictures are newer than your colours and their sources, and the
+# Nothing to do if the pictures are newer than their sources (the drawing), and the
 # boot splash already has them (no rendering at all, so this is cheap to call).
 fresh=1
-for f in "$scheme" "$dir/boot/BootFrame.qml" "$dir/shared/CaelestiaLogo.qml"; do
+for f in "$dir/boot/BootFrame.qml" "$dir/shared/CaelestiaLogo.qml"; do
     [ -s "$out/ghost.png" ] && [ -s "$out/logo.png" ] && [ ! "$f" -nt "$out/ghost.png" ] || fresh=""
 done
 if [ -n "$fresh" ] && { [ ! -d "$spool" ] || { cmp -s "$out/ghost.png" "$theme/ghost.png" && cmp -s "$out/logo.png" "$theme/logo.png"; }; }; then
