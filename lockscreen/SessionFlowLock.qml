@@ -979,6 +979,7 @@ Item {
     // Frame watch (first minute only): logs any frame slower than 50 ms with what the
     // lock screen was doing, so a hitch on a real boot can be traced instead of guessed.
     property double lastSwap: 0
+    property double lastGap: 0
     readonly property bool bootAnimating: bootIntro.running || lapEnd.running || bootIn.running
     property double startedAt: Date.now()
     Connections {
@@ -989,10 +990,13 @@ Item {
             const now = Date.now();
             // While the boot animation moves, any frame over 20 ms is a visible stutter
             // (the monitor runs at up to 180 Hz): log it with where the animation was.
-            if (ui.lastSwap > 0 && now - ui.lastSwap > 20 && now - ui.lastSwap <= 50 && ui.bootAnimating)
+            // (Only right after full-speed frames: pauses, where just the 30 fps video draws,
+            // are not stutters.)
+            if (ui.lastSwap > 0 && now - ui.lastSwap > 20 && now - ui.lastSwap <= 50 && ui.bootAnimating && ui.lastGap < 12)
                 console.warn(`[session-flow] boot animation frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, rise=${ui.rise.toFixed(0)} ring=${ui.ringP.toFixed(2)} lap=${ui.lap.toFixed(2)} gone=${ui.logoGone.toFixed(2)}`);
             if (ui.lastSwap > 0 && now - ui.lastSwap > 50)
                 console.warn(`[session-flow] slow frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, phase=${ui.phase} reveal=${Math.round(ui.revealR)} logo=${ui.logoGone.toFixed(2)} morph=${ui.morph.toFixed(2)}`);
+            if (ui.lastSwap > 0) ui.lastGap = now - ui.lastSwap;
             ui.lastSwap = now;
         }
     }
