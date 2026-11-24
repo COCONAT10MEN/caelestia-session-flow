@@ -14,4 +14,7 @@ for x in "$l" "$a"; do
     [ -n "$f" ] && files="$files $r/$f"
 done
 cat $files ${XCOMPOSEFILE:+"$XCOMPOSEFILE"} "$HOME/.XCompose" "${XDG_CONFIG_HOME:-$HOME/.config}/XCompose" >/dev/null 2>&1
+# A note of what was read and when, to check it ran at boot.
+d="${XDG_RUNTIME_DIR:-/tmp}/caelestia-session-flow"
+mkdir -p "$d" && echo "$(cut -d' ' -f1 /proc/uptime) locale=$l files=$files" > "$d/input-prewarmed"
 exit 0
