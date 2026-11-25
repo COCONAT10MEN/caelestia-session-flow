@@ -534,11 +534,14 @@ Item {
                             cursorVisible: false
                             cursorDelegate: Item {}
                             enabled: !auth.isAuthenticating && !auth.graceLocked && ui.phase === "card"
+                            // TEMPORARY keystroke timing (first 3 keys after boot): find the stall.
+                            Keys.onPressed: event => { if (ui.ktLeft > 0) ui.ktMark("key arrived"); event.accepted = false; }
                             Keys.onReturnPressed: ui.submit()
                             Keys.onEnterPressed: ui.submit()
                             Keys.onEscapePressed: ui.toIdle()
                             property int lastLength: 0
                             onTextChanged: {
+                                if (ui.ktLeft > 0) { ui.ktMark("char landed"); Qt.callLater(() => ui.ktMark("reactions done")); ui.ktFrames = 3; }
                                 if (length > lastLength) dots.newest = length - 1;
                                 lastLength = length;
                                 if (length > 0) ui.message = "";
@@ -557,11 +560,12 @@ Item {
                             width: Math.min(implicitWidth, 210)
                         }
 
+                        // The dots alone are centred on the field (like the placeholder text); the
+                        // caret follows the last dot without pulling them off centre.
                         Row {
                             id: dots
                             property int newest: -1
                             anchors.centerIn: parent
-                            anchors.horizontalCenterOffset: -6
                             spacing: 8
 
                             Repeater {
@@ -587,17 +591,18 @@ Item {
                                 }
                             }
 
-                            Rectangle {
-                                id: caret
-                                property bool blink: true
-                                visible: passwordInput.length > 0
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 2; height: 25
-                                color: ui.cOnSurface
-                                opacity: blink ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: 200 } }
-                                Timer { running: caret.visible; repeat: true; interval: 530; onTriggered: caret.blink = !caret.blink }
-                            }
+                        }
+                        Rectangle {
+                            id: caret
+                            property bool blink: true
+                            visible: passwordInput.length > 0
+                            x: dots.x + dots.width + 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 2; height: 25
+                            color: ui.cOnSurface
+                            opacity: blink ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                            Timer { running: caret.visible; repeat: true; interval: 530; onTriggered: caret.blink = !caret.blink }
                         }
 
                         // Send: a circle that becomes an arrow once there is something to send.
@@ -960,6 +965,23 @@ Item {
                 else Qt.quit();
             }
         }
+    }
+
+    // TEMPORARY keystroke timing, boot only, first 3 typed keys: logs when the key arrives,
+    // when the character lands, when the lock screen has reacted, and the next 3 frames.
+    property int ktLeft: 0
+    property int ktFrames: 0
+    property double ktT0: 0
+    onPhaseChanged: if (phase === "card" && bootMode && !testMode && ktT0 === 0) { ktLeft = 3; ktT0 = Date.now(); }
+    function ktMark(what: string): void {
+        console.warn(`[session-flow] keytime ${what} at card+${Date.now() - ui.ktT0} ms`);
+    }
+    Connections {
+        target: ui.Window.window
+        enabled: ui.ktLeft > 0 || ui.ktFrames > 0
+        ignoreUnknownSignals: true
+        function onAfterSynchronizing() { if (ui.ktFrames > 0) ui.ktMark("frame synced"); }
+        function onFrameSwapped() { if (ui.ktFrames > 0) { ui.ktMark("frame shown"); if (--ui.ktFrames === 0) ui.ktLeft--; } }
     }
 
     // Frame watch (first minute only): logs any frame slower than 50 ms with what the
