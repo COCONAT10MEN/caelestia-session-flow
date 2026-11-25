@@ -20,6 +20,11 @@ tmp="$out/.preload.list.new"
              "${XDG_CACHE_HOME:-$HOME/.cache}/kscreenlocker_greet"; do
         [ -d "$d" ] && find "$d" -type f -size -32M \( -name '*.qml' -o -name '*.js' -o -name '*.qmlc' -o -name '*.jsc' -o -name '*.so' -o -name 'qmldir' -o -name '*.json' -o -name '*.ttf' -o -name '*.otf' -o -name '*.svg' -o -name '*.png' \) 2>/dev/null
     done
-} | grep -v -e '^/dev/' -e '^/proc/' -e '^/memfd' -e ' (deleted)$' | sort -u > "$tmp"
+} | grep -v -e '^/dev/' -e '^/proc/' -e '^/memfd' -e ' (deleted)$' | sort -u \
+  | while IFS= read -r f; do
+        # Skip the few huge libraries (LLVM, CUDA, the NVIDIA shader compiler): they are most
+        # of the volume, and reading them at boot competed with everything else for the disk.
+        [ -f "$f" ] && [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -le 25000000 ] && printf '%s\n' "$f"
+    done > "$tmp"
 mv -f "$tmp" "$out/preload.list"
 echo "$(wc -l < "$out/preload.list") files"

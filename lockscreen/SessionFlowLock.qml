@@ -71,7 +71,7 @@ Item {
     onWallReadyChanged: { maybeStartIntro(); maybeOpenBoot(); }
     onBootGateOpenChanged: maybeOpenBoot()
     property bool desktopReady: false
-    onDesktopReadyChanged: maybeOpenBoot()
+    onDesktopReadyChanged: { maybeStartIntro(); maybeOpenBoot(); }
     function maybeOpenBoot(): void {
         if (ui.phase === "boot" && ui.bootGateOpen && ui.wallReady && ui.desktopReady && !bootIn.running && ui.logoGone === 0)
             bootIn.start();
@@ -100,7 +100,9 @@ Item {
     onShellUpChanged: maybeStartIntro()
     property bool introStarted: false
     function maybeStartIntro(): void {
-        if (ui.phase === "boot" && ui.shellUp && ui.wallReady && !ui.introStarted) {
+        // ...and only once the system has gone quiet (desktop-ready: CPU mostly idle for
+        // 1.5 s), so boot housekeeping can't make the logo stutter; the ghost covers the wait.
+        if (ui.phase === "boot" && ui.shellUp && ui.wallReady && ui.desktopReady && !ui.introStarted) {
             ui.introStarted = true;
             bootIntro.start();
         }
@@ -972,11 +974,11 @@ Item {
         ignoreUnknownSignals: true
         function onFrameSwapped() {
             const now = Date.now();
-            // While the boot animation moves, any frame over 20 ms is a visible stutter
+            // While the boot animation moves, any frame over 11 ms (2+ missed at 180 Hz) is a stutter
             // (the monitor runs at up to 180 Hz): log it with where the animation was.
             // (Only right after full-speed frames: pauses, where just the 30 fps video draws,
             // are not stutters.)
-            if (ui.lastSwap > 0 && now - ui.lastSwap > 20 && now - ui.lastSwap <= 50 && ui.bootAnimating && ui.lastGap < 12)
+            if (ui.lastSwap > 0 && now - ui.lastSwap > 11 && now - ui.lastSwap <= 50 && ui.bootAnimating && ui.lastGap < 9)
                 console.warn(`[session-flow] boot animation frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, gone=${ui.logoGone.toFixed(2)}`);
             if (ui.lastSwap > 0 && now - ui.lastSwap > 50)
                 console.warn(`[session-flow] slow frame ${now - ui.lastSwap} ms at +${((now - ui.startedAt) / 1000).toFixed(2)}s, phase=${ui.phase} reveal=${Math.round(ui.revealR)} logo=${ui.logoGone.toFixed(2)} morph=${ui.morph.toFixed(2)}`);
