@@ -48,7 +48,7 @@ rm -rf "$STATE"
 
 echo "==> Removing the plugin and restarting Caelestia"
 cp "$HERE/restart-shell.sh" "${TMPDIR:-/tmp}/csf-restart-shell.sh" 2>/dev/null
-[ "$HERE" = "$DEST" ] && rm -rf "$DEST"
+rm -rf "$DEST"
 systemd-run --user --collect --quiet sh "${TMPDIR:-/tmp}/csf-restart-shell.sh" "$SHELL_DIR/shell.qml" >/dev/null 2>&1 ||
     setsid -f sh "${TMPDIR:-/tmp}/csf-restart-shell.sh" "$SHELL_DIR/shell.qml" >/dev/null 2>&1
 

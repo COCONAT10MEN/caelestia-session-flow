@@ -110,7 +110,7 @@ step "Putting the plugin into Caelestia"
 mkdir -p "$(dirname "$DEST")" "$STATE" || fail "can't write to $(dirname "$DEST")."
 tmp="$(mktemp -d "$(dirname "$DEST")/.$ID-install.XXXXXX")" || fail "can't write to $(dirname "$DEST")."
 cp -a "$SRC/." "$tmp/" || { rm -rf "$tmp"; fail "couldn't copy the files."; }
-rm -rf "$tmp/.git" "$tmp/Install.desktop"
+rm -rf "$tmp/.git"
 mkdir -p "$tmp/bin" && install -m755 "$build/qmlrender/qmlrender" "$tmp/bin/qmlrender"
 if [ -e "$DEST" ]; then
     [ -f "$DEST/patch.py" ] && python3 -I "$DEST/patch.py" revert-shell "$SHELL_DIR" >/dev/null 2>&1

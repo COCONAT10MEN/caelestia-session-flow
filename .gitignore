@@ -3,5 +3,4 @@ out/
 bin/
 __pycache__/
 *.pyc
-/icon.svg
 RESTORE.md

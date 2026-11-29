@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install (double-click me)
+Comment=Installs Session Flow for Caelestia KDE
+Icon=system-software-install
+Exec=sh -c "cd \\"\\$(dirname \\"\\$1\\")\\" && ./install.sh" sh %k
+Terminal=false

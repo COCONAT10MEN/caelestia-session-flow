@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Uninstall
+Comment=Takes Session Flow out and puts your normal login back
+Icon=edit-delete
+Exec=sh -c "cd \\"\\$(dirname \\"\\$1\\")\\" && ./uninstall.sh" sh %k
+Terminal=false
