@@ -105,7 +105,7 @@ install -m644 "$here/plymouth/caelestia-session-flow.plymouth" "$theme/"
 install -m644 "$here/plymouth/caelestia-session-flow.script" "$theme/"
 install -m644 "$frames/ghost.png" "$theme/ghost.png"
 
-echo "Boot splash follows your colours (updated in the background when they change)"
+echo "Boot splash updater (puts a redrawn picture in after plugin updates)"
 install -Dm755 "$here/splash-sync" /usr/lib/caelestia-session-flow/splash-sync
 install -Dm644 "$here/caelestia-session-flow-splash-sync.service" /etc/systemd/system/caelestia-session-flow-splash-sync.service
 install -Dm644 "$here/caelestia-session-flow-splash-sync.path" /etc/systemd/system/caelestia-session-flow-splash-sync.path
