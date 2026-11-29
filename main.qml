@@ -65,6 +65,14 @@ Scope {
         command: ["python3", "-I", root.pluginDir + "/patch.py", "apply-env"]
         stdout: StdioCollector { onStreamFinished: root.report("session environment", text) }
     }
+    // Caelestia's colour tool leaves KDE alone when the palette did not change: re-applying
+    // the same colours on every shell start made KDE redraw everything (a ~0.3 s freeze in
+    // the middle of the boot animation). Re-applied after Caelestia updates replace the tool.
+    Process {
+        running: true
+        command: ["python3", "-I", root.pluginDir + "/patch.py", "apply-color"]
+        stdout: StdioCollector { onStreamFinished: root.report("colour tool", text) }
+    }
 
     // The boot pictures (the grey ghost) are re-rendered when the plugin's drawing of them
     // changes (after an update), checked once, a minute after start: never while the boot
