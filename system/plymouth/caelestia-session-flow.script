@@ -5,16 +5,16 @@
 # logo animation then fills it in, drawn by the GPU at the monitor's full refresh rate
 # (Plymouth draws in software and can't animate smoothly while the system is starting,
 # so nothing moves here).
-# Shutdown/reboot: the same grey outline.
+# Shutdown and reboot: nothing, just black (Session Flow only does the boot for now).
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-file = "ghost.png";   # boot, shutdown and reboot alike: only the grey outline
-
+if (Plymouth.GetMode() == "boot") {
 scale = Window.GetHeight() / 1080;
-picture = Image(file);
+picture = Image("ghost.png");
 if (scale != 1) picture = picture.Scale(340 * scale, 300 * scale);
 sprite = Sprite(picture);
 sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - 170 * scale);
 sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - 150 * scale);
+}

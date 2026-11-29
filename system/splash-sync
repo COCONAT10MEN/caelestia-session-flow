@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
-# Caelestia Session Flow: puts new boot splash pictures (the ghost and the shutdown logo,
-# re-rendered by the plugin when your Material You colours change) into the boot splash
+# Caelestia Session Flow: puts a new boot splash picture (the ghost, re-rendered by the
+# plugin after an update changes how it's drawn) into the boot splash
 # and rebuilds the boot image, so the splash always matches your colours.
 #
 # Started by caelestia-session-flow-splash-sync.path when the plugin hands over pictures in
@@ -11,7 +11,7 @@ import filecmp, fcntl, os, shutil, struct, subprocess, sys, time
 
 SPOOL = "/var/lib/caelestia-session-flow/splash-pending"
 THEME = "/usr/share/plymouth/themes/caelestia-session-flow"
-NAMES = ("ghost.png", "logo.png")
+NAMES = ("ghost.png",)
 
 
 def valid_png(path):

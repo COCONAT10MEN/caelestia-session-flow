@@ -1,11 +1,11 @@
 {
   "id": "caelestia-session-flow",
   "name": "Session Flow",
-  "description": "Boot, login, lock and desktop as one smooth Caelestia animation. The lock screen is your login screen, and logging out goes back to it without closing anything.",
+  "description": "Boot, login and desktop as one smooth Caelestia animation. Your lock screen becomes your login screen.",
   "icon": "icon.svg",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "repository": "https://github.com/COCONAT10MEN/caelestia-session-flow",
-  "caelestiaTested": "2.7.5",
+  "caelestiaTested": "2.7.6",
   "type": "quickshell",
   "ui": "main.qml",
   "author": {
