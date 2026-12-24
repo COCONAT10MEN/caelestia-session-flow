@@ -53,7 +53,7 @@ Scope {
     }
 
     // Faster boot: the shell starts as soon as Plasma's core is up instead of after the
-    // whole session, and the session environment skips PowerDevil's slow monitor probe.
+    // whole session. The session environment lets KWin find the session-flow effect.
     // Both take effect at the next login.
     Process {
         running: true

@@ -24,8 +24,7 @@ Usage:
     patch.py revert-systemd            -> REVERTED | NOTHING  (removes the old "shell waits for
                                           the boot logo" drop-in; the logo waits for the shell now)
     patch.py apply-unit / revert-unit  -> Caelestia's shell starts once Plasma's core is up
-    patch.py apply-env  / revert-env   -> the session environment file (KWin effect path,
-                                          PowerDevil without its DDC monitor probe)
+    patch.py apply-env  / revert-env   -> the session environment file (KWin effect path)
     patch.py apply-color / revert-color -> Caelestia's colour tool leaves KDE alone when the
                                           palette did not change (no desktop-wide redraw)
 """
@@ -315,9 +314,6 @@ ENV_TEXT = """#!/bin/sh
 # Lets KWin find the session-flow effect, which keeps boot, lock and unlock free of
 # black frames.
 export QT_PLUGIN_PATH="$HOME/.local/lib/caelestia-session-flow/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
-# PowerDevil (KDE power management) skips probing monitors over DDC/CI at login: it
-# takes ~2 s at boot and Caelestia controls monitor brightness with its own ddcutil.
-export POWERDEVIL_NO_DDCUTIL=1
 """
 
 

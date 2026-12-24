@@ -3,7 +3,7 @@
   "name": "Session Flow",
   "description": "Boot, login and desktop as one smooth Caelestia animation. Your lock screen becomes your login screen.",
   "icon": "icon.svg",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "repository": "https://github.com/COCONAT10MEN/caelestia-session-flow",
   "caelestiaTested": "3.0.0",
   "caelestiaMinimum": "3.0.0",
