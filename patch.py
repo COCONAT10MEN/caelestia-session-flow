@@ -129,8 +129,9 @@ def status(lock_dir):
 
 
 # The session menu's Log out button (modules/session/Content.qml).
-LOGOUT_STOCK = 'command: ["sh", "-c", "qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/null"]'
-LOGOUT_OURS = 'command: ["loginctl", "lock-session"] // ' + MARK + ': was ' + LOGOUT_STOCK.replace("command: ", "")
+LOGOUT_STOCK = "            return Config.session.commands[entry.id] ?? [];\n"
+LOGOUT_OURS = ('            return entry.id === "logout" ? ["loginctl", "lock-session"] : Config.session.commands[entry.id] ?? []; // '
+               + MARK + ": was return Config.session.commands[entry.id] ?? [];\n")
 
 # The unlock intro: while locked, the frame, the bar and the desktop's icons/widgets are
 # put away; after unlocking they come back in order (shell/SessionFlowIntro.qml).
@@ -141,12 +142,6 @@ INTRO_EDITS = [
     ("modules/drawers/ContentWindow.qml",
      "            fullscreen: root.hasFullscreen\n            Component.onCompleted: Visibilities.registerBar(root.screen, this)\n",
      "            fullscreen: root.hasFullscreen || SessionFlowIntro.barHidden // " + MARK + ": was root.hasFullscreen\n            Component.onCompleted: Visibilities.registerBar(root.screen, this)\n"),
-    # Caelestia warms the Overview's wallpaper 2.5 s after start (an invisible draw of a big
-    # picture, which stalls the screen for a moment): not while locked, where it landed on
-    # the boot animation; once, right after the first unlock instead.
-    ("modules/drawers/ContentWindow.qml",
-     "        Timer {\n            running: true\n            interval: 2500\n            onTriggered: { overviewWallpaperLayer.warming = true; warmDone.start(); }\n",
-     "        Timer {\n            running: !SessionFlowIntro.locked && !overviewWallpaperLayer.keepAlive // " + MARK + ": was true\n            interval: 2500\n            onTriggered: { overviewWallpaperLayer.warming = true; warmDone.start(); }\n"),
     ("modules/background/desktopicons/IconTile.qml",
      "    Component.onCompleted: appear = 1\n",
      "    Component.onCompleted: appear = 1\n    SessionFlowPop { item: root } // " + MARK + "\n"),

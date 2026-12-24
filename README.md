@@ -4,15 +4,15 @@
 
 # Session Flow
 
-[![Caelestia KDE](https://img.shields.io/badge/Caelestia_KDE-2.7.6_tested-9bd0cc?style=for-the-badge&labelColor=101418)](https://github.com/caelestia-kde/caelestia)
+[![Caelestia KDE](https://img.shields.io/badge/Caelestia_KDE-3.0.0_tested-9bd0cc?style=for-the-badge&labelColor=101418)](https://github.com/caelestia-kde/caelestia)
 [![KDE Plasma](https://img.shields.io/badge/Plasma_6.8-1D99F3?logo=kde&logoColor=white&style=for-the-badge&labelColor=101418)](https://kde.org/plasma-desktop)
-[![Version](https://img.shields.io/badge/Version-1.0.0-9bd0cc?style=for-the-badge&labelColor=101418)](metadata.json)
+[![Version](https://img.shields.io/badge/Version-1.1.0-9bd0cc?style=for-the-badge&labelColor=101418)](metadata.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-9bd0cc?style=for-the-badge&labelColor=101418)](LICENSE)
 
 </div>
 
 > [!NOTE]
-> **✅ Tested and working on Caelestia KDE 2.7.6** (Plasma 6.8.3, KWin 6.8.3, Wayland, CachyOS, NVIDIA).
+> **✅ Tested and working on Caelestia KDE 3.0.0** (Plasma 6.8.4, Wayland, CachyOS, NVIDIA). On 2.8 or older? Use [v1.0.0](https://github.com/COCONAT10MEN/caelestia-session-flow/releases/tag/v1.0.0).
 
 Boot, login and desktop as one smooth [Caelestia KDE](https://github.com/caelestia-kde/caelestia)
 animation. No black gaps, no stock login screen, no jumping between three different looks on
@@ -40,7 +40,7 @@ Click it for the full video.
 ## Installation
 
 **Requirements:** Arch-based system (CachyOS, Arch, EndeavourOS…), Plasma 6 on Wayland, SDDM,
-Plymouth, Caelestia KDE (tested on 2.7.6). The installer pulls in everything it needs to build.
+Plymouth, Caelestia KDE 3.0.0 or newer. The installer pulls in everything it needs to build.
 
 > [!WARNING]
 > **This changes how your PC starts, and it ties you to KDE.** Your PC logs you into KDE
